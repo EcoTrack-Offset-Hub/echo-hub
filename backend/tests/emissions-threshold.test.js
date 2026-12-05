@@ -18,7 +18,7 @@ async function run() {
   assert.equal(emissionsThreshold(10, 0, true).usedPercent, 0);
 
   const db = new PGlite();
-  for (const file of ['001_auth_company_emissions.sql', '002_marketplace_and_transactions.sql', '003_company_status.sql', '004_admin_dashboard.sql', '005_company_tenant_codes.sql', '006_trustworthy_calculations.sql', '007_company_emissions_threshold.sql', '008_admin_operations.sql'])
+  for (const file of ['001_auth_company_emissions.sql', '002_marketplace_and_transactions.sql', '003_company_status.sql', '004_admin_dashboard.sql', '005_company_tenant_codes.sql', '006_trustworthy_calculations.sql', '007_company_emissions_threshold.sql', '008_admin_operations.sql', '011_shared_auth_security.sql'])
     await db.exec(fs.readFileSync(path.join(__dirname, '../migrations', file), 'utf8'));
   process.env.DATABASE_URL = 'postgresql://isolated-threshold-test';
   process.env.AUTH_JWT_SECRET = 'isolated-threshold-secret-at-least-32-characters';

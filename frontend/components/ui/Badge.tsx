@@ -24,7 +24,7 @@ export const Badge: React.FC<BadgeProps> = ({
 }) => {
   const variantStyles = {
     success: "bg-[#E8F5E9] text-[#2E7D32] border-[#C8E6C9]",
-    warning: "bg-[#FEF3C7] text-[#D97706] border-[#FDE68A]",
+    warning: "bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]",
     danger: "bg-[#FEE2E2] text-[#DC2626] border-[#FECACA]",
     info: "bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]",
     gold: "bg-[#FEF9C3] text-[#A16207] border-[#FDE047]",

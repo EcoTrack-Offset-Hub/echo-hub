@@ -233,7 +233,7 @@ function CompanyDashboard() {
                           <span>{Math.abs(emissions.percentageChange).toFixed(1)}% vs previous period</span>
                         </span>
                       ) : (
-                        <span className="text-[#D97706] flex items-center gap-0.5">
+                        <span className="text-[#92400E] flex items-center gap-0.5">
                           <TrendingUp className="w-3.5 h-3.5" />
                           <span>{emissions.percentageChange.toFixed(1)}% vs previous period</span>
                         </span>

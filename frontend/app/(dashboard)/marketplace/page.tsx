@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/Button";
 import { ProjectCard } from "./_components/ProjectCard";
+import { SourceReferences } from '@/components/SourceReferences';
 const PurchaseModal = dynamic(() => import("./_components/PurchaseModal").then(module => module.PurchaseModal));
 const PurchaseSuccessModal = dynamic(() => import("./_components/PurchaseSuccessModal").then(module => module.PurchaseSuccessModal));
 import { marketplaceApi } from "@/lib/api/marketplace";
@@ -112,7 +113,7 @@ export default function MarketplacePage() {
     <div className="flex-1 flex flex-col min-h-screen">
       <Header
         title="Offset Marketplace"
-        subtitle="Verified carbon projects"
+        subtitle="Demo offsets and registry references"
       />
 
       <main id="page-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto w-full">
@@ -124,7 +125,7 @@ export default function MarketplacePage() {
               Offset Marketplace
             </h2>
             <p className="text-sm text-[#5F6B61] mt-0.5">
-              Discover verified carbon projects and take meaningful action toward your sustainability goals.
+              Explore demonstration offsets and inspect real registry references.
             </p>
           </div>
 
@@ -146,7 +147,7 @@ export default function MarketplacePage() {
               <Leaf className="w-4.5 h-4.5" />
             </div>
             <p className="leading-snug">
-              Your current reduction target is on track. Explore verified projects to address remaining emissions.
+              Demo purchases do not transfer real carbon credits. Review your emissions before planning reductions or offsets.
             </p>
           </div>
 
@@ -158,6 +159,7 @@ export default function MarketplacePage() {
           </Link>
         </div>
 
+        <SourceReferences kind="projects" />
         {/* 3 Summary KPI Cards — Computed dynamically from active project inventory */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
           {/* Total Available Inventory */}

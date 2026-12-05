@@ -1,52 +1,53 @@
 const { decimal } = require('./precision');
-// Authoritative emission factors used by the backend calculation endpoint.
+// Illustrative defaults for demonstrations. Real factors require a reviewed
+// dataset with matching activity, units, geography, year and gas coverage.
 const SERVER_EMISSION_FACTORS = {
   "Purchased Electricity": {
     factor: 0.42,
     unit: "kg CO₂e/kWh",
-    methodology: "GHG Protocol Scope 2 location-based grid emission factor (regional grid average).",
+    methodology: "Illustrative electricity factor; not a verified Mindanao grid average.",
     standard: "GHG Protocol Corporate Standard (Scope 2)",
     defaultScope: "Scope 2",
   },
   "Fleet & Fuel": {
     factor: 2.68,
     unit: "kg CO₂e/L",
-    methodology: "DEFRA mobile combustion factor for diesel transport fuel.",
+    methodology: "Illustrative fuel factor; fuel blend, source and gas coverage require review.",
     standard: "GHG Protocol Scope 1 Mobile Combustion",
     defaultScope: "Scope 1",
   },
   "Facilities": {
     factor: 1.93,
     unit: "kg CO₂e/m³",
-    methodology: "Stationary combustion natural gas commercial heating index.",
+    methodology: "Illustrative facilities factor; identify the actual fuel/process and gas conditions.",
     standard: "GHG Protocol Scope 1 Stationary Combustion",
     defaultScope: "Scope 1",
   },
   "Business Travel": {
     factor: 0.15,
     unit: "kg CO₂e/passenger-km",
-    methodology: "ICAO carbon calculator standard with radiative forcing factor.",
+    methodology: "Illustrative travel factor; transport mode and climate-impact assumptions are unspecified.",
     standard: "GHG Protocol Scope 3 Category 6",
     defaultScope: "Scope 3",
   },
   "Purchased Goods": {
     factor: 29.34,
     unit: "kg CO₂e/tonne",
-    methodology: "Cradle-to-gate supplier material carbon intensity database.",
+    methodology: "Illustrative goods factor; no specific supplier/material dataset has been verified.",
     standard: "GHG Protocol Scope 3 Category 1",
     defaultScope: "Scope 3",
   },
   "Logistics & Freight": {
     factor: 11.66,
     unit: "kg CO₂e/shipment",
-    methodology: "Standard road freight distance & weight average intensity.",
+    methodology: "Illustrative per-shipment factor; payload, distance and transport mode require review.",
     standard: "GHG Protocol Scope 3 Category 4",
     defaultScope: "Scope 3",
   },
   "Other": {
     factor: 1.0,
     unit: "kg CO₂e/unit",
-    methodology: "Generic Scope 1/2 reporting factor.",
+    methodology: "Illustrative placeholder; define the activity before choosing a real factor.",
     standard: "GHG Protocol General Guidance",
     defaultScope: "Scope 3",
   },

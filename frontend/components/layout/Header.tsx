@@ -33,8 +33,8 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle, onOpenMobileMen
   const displayCompanies = companies;
 
   return (
-    <header className="sticky top-0 z-20 h-16 bg-white border-b border-[#E5E7EB] flex items-center justify-between px-4 sm:px-8">
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-20 h-16 shrink-0 bg-white border-b border-[#E5E7EB] flex items-center justify-between gap-2 px-4 sm:px-8">
+      <div className="flex flex-1 min-w-0 items-center gap-2 sm:gap-3">
         {(
           <button
             onClick={onOpenMobileMenu || (()=>window.dispatchEvent(new Event("eco-open-sidebar")))}
@@ -44,12 +44,12 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle, onOpenMobileMen
             <Menu className="w-5 h-5" />
           </button>
         )}
-        <div>
-          <h1 className="text-base sm:text-lg font-bold text-[#111827] leading-tight">{title}</h1>
+        <div className="min-w-0">
+          <h1 title={title} className="truncate text-base sm:text-lg font-bold text-[#111827] leading-tight">{title}</h1>
           <p className="text-xs text-[#5F6B61] hidden sm:block">{subtitle}</p>
         </div>
       </div>
-      <div className="flex items-center gap-3 sm:gap-4">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-4">
         {user.role === "ADMIN" && <div className="relative">
           {companyFilter || (
             <>
@@ -61,7 +61,7 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle, onOpenMobileMen
               >
                 <Building2 className="w-3.5 h-3.5 text-[#2E7D32]" />
                 <span className="hidden md:inline text-[#6B7280]">Org:</span>
-                <span>{getCompanyName(selectedCompanyId)}</span>
+                <span className="hidden sm:inline max-w-40 truncate">{getCompanyName(selectedCompanyId)}</span>
                 <ChevronDown className="w-3.5 h-3.5 text-[#6B7280]" />
               </button>
               {orgMenuOpen && (
@@ -116,7 +116,7 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle, onOpenMobileMen
           onClick={() => router.push("/help")}
           aria-label="Help and documentation"
           title="Administrator guide"
-          className="p-2 text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] rounded-lg transition-colors cursor-pointer flex"
+          className="p-2 text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] rounded-lg transition-colors cursor-pointer hidden sm:flex"
         >
           <HelpCircle className="w-4.5 h-4.5" />
         </button>}
@@ -127,7 +127,7 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle, onOpenMobileMen
           <button aria-label={`${initial} - ${label} profile menu`} onClick={()=>setProfileOpen(!profileOpen)} className="w-8 h-8 rounded-full bg-[#E8F5E9] flex items-center justify-center text-xs font-bold text-[#2E7D32] border border-[#C8E6C9]">
             {initial}
           </button>
-          {profileOpen && <div className="absolute right-4 top-14 bg-white p-4 rounded-xl border shadow-lg text-xs"><p>{user.email}</p><a href="/settings" className="block mt-3 text-green-700">Account settings</a></div>}
+          {profileOpen && <div className="absolute right-4 top-14 max-w-[calc(100vw-2rem)] break-words bg-white p-4 rounded-xl border shadow-lg text-xs"><p>{user.email}</p><a href="/settings" className="block mt-3 text-green-700">Account settings</a>{user.role==='ADMIN'&&<a href="/help" className="block mt-3 text-green-700">Help and documentation</a>}</div>}
         </div>
       </div>
     </header>

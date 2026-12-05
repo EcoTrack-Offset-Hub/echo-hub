@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
+import { SourceReferences } from '@/components/SourceReferences';
 
 type Factor = Record<string, string | number | boolean | null>;
 const value = (row: Factor, key: string) => String(row[key] ?? "");
@@ -29,6 +30,7 @@ export function FactorManagement({ rows, loading, onAdd }: { rows: Factor[]; loa
   const reviewDate = (row: Factor) => <><span>{date(row.review_due)}</span>{overdue(row) && <span className="block text-xs font-medium text-amber-800 mt-1">Review overdue</span>}</>;
 
   return <>
+    <SourceReferences kind="factors" />
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
       {[["Categories", categories.length], ["Active versions", rows.filter(row => row.active).length], ["Reviews overdue", rows.filter(overdue).length]].map(([label, count]) => <div key={label} className="bg-white border border-slate-200 rounded-xl p-4"><p className="text-xs text-slate-500">{label}</p><p className="text-2xl font-bold mt-1">{count}</p></div>)}
     </div>

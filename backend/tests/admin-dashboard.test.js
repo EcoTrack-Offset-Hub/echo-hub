@@ -17,6 +17,7 @@ async function run() {
     "006_trustworthy_calculations.sql",
     "007_company_emissions_threshold.sql",
     "008_admin_operations.sql",
+    "011_shared_auth_security.sql",
   ])
     await db.exec(
       fs.readFileSync(path.join(__dirname, "../migrations", file), "utf8"),

@@ -15,7 +15,9 @@ import { PGlite } from '@electric-sql/pglite';
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const frontendDir = path.join(root, 'frontend');
-const output = path.join(root, 'reports/lighthouse', new Date().toISOString().replace(/[:.]/g, '-'));
+const captureOnly = process.argv.includes('--capture-only');
+const reportRoot = captureOnly ? 'reports/interfaces' : 'reports/lighthouse';
+const output = path.join(root, reportRoot, new Date().toISOString().replace(/[:.]/g, '-'));
 fs.mkdirSync(output, { recursive: true });
 const serverMode = process.argv.find(arg => arg.startsWith('--server='))?.slice(9) || 'production';
 if (!['production', 'development'].includes(serverMode)) throw new Error('Use --server=production or development.');
@@ -23,7 +25,7 @@ const categories = process.argv.find(arg => arg.startsWith('--categories='))?.sl
 if (!categories.length || categories.some(name => !['performance', 'accessibility', 'best-practices', 'seo'].includes(name))) throw new Error('Unknown Lighthouse category.');
 const selectedDevice = process.argv.find(arg => arg.startsWith('--device='))?.split('=')[1] || 'mobile';
 if (!['mobile', 'desktop', 'both'].includes(selectedDevice)) throw new Error('Use --device=mobile, desktop or both.');
-const devices = selectedDevice === 'both' ? ['mobile', 'desktop'] : [selectedDevice];
+const devices = captureOnly ? ['desktop', 'tablet', 'mobile'] : selectedDevice === 'both' ? ['mobile', 'desktop'] : [selectedDevice];
 // Explicit engineering test profiles, not guarantees for a carrier or radio type.
 const { NETWORK_PROFILES: profiles } = require('./network-profiles');
 const networkArgument = process.argv.find(arg => arg.startsWith('--network='))?.slice(10) || 'default';
@@ -36,7 +38,7 @@ const targets = [
   ...['/dashboard', '/emissions', '/marketplace', '/transactions', '/reports', '/notifications', '/settings'].map(route => ({ role: 'company', route })),
 ].filter(target => !routeFilter || routeFilter.includes(target.route));
 if (!targets.length) throw new Error('No audit routes matched --routes.');
-const result = { serverMode, categories, expectedMeasurements: targets.length * devices.length * networks.length, cacheMode: 'cold HTTP cache cleared explicitly before each measured navigation; sessionStorage retained', environment: `Local ${serverMode} Next.js server; synthetic isolated API fixtures; no production data`, lighthouseVersion: null, networkProfiles: profiles, throttlingMethod: 'devtools for named profiles; Lighthouse defaults otherwise', targets: { performance: 90, accessibility: 95, 'best-practices': 95, seo: 90 }, pages: [] };
+const result = { serverMode, captureOnly, categories: captureOnly ? [] : categories, expectedMeasurements: targets.length * devices.length * networks.length, cacheMode: 'cold HTTP cache cleared explicitly before each measured navigation; sessionStorage retained', environment: `Local ${serverMode} Next.js server; synthetic isolated API fixtures; no production data`, lighthouseVersion: null, networkProfiles: profiles, throttlingMethod: 'devtools for named profiles; Lighthouse defaults otherwise', targets: { performance: 90, accessibility: 95, 'best-practices': 95, seo: 90 }, pages: [] };
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function port() { const server = net.createServer(); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); const value = server.address().port; await new Promise(resolve => server.close(resolve)); return value; }
 async function stop(child) {
@@ -57,7 +59,11 @@ function saveSummary() {
   fs.writeFileSync(path.join(output, 'summary.json'), JSON.stringify(result, null, 2));
   const rows = result.pages.map(page => `<tr><td>${escape(page.role)}</td><td>${escape(page.route)}</td><td>${escape(page.device)}</td><td>${escape(page.network)}</td>${['performance', 'accessibility', 'best-practices', 'seo'].map(key => `<td>${page.scores?.[key] ?? '—'}</td>`).join('')}<td>${page.error ? escape(page.error) : `<a href="${page.report}">Report</a>`}</td></tr>`).join('');
   fs.writeFileSync(path.join(output, 'index.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EcoTrack Lighthouse audit</title><style>body{font:15px system-ui;margin:32px;color:#183329}table{border-collapse:collapse;width:100%}th,td{padding:12px;border-bottom:1px solid #ddd;text-align:left}th{background:#eef7f0}a{color:#166534}p{max-width:1000px;line-height:1.6}</style><main><h1>EcoTrack page quality audit</h1><p>${escape(result.environment)}. Requested categories: ${escape(categories.join(", "))}. Cold HTTP cache is cleared before every page while sessionStorage authentication is retained. Named networks apply real browser request throttling (including API requests); profile values are recorded in summary.json. These are repeatable test conditions, not exact carrier speeds. These single-run lab scores are diagnostic, not a guarantee for deployed websites. Target scores: performance 90, accessibility 95, best practices 95. SEO is relevant principally to public pages. Review each report's warnings and failed audits. All scores use genuine authenticated page content, not login redirects.</p><table><thead><tr><th>Role</th><th>Page</th><th>Device</th><th>Network</th><th>Performance</th><th>Accessibility</th><th>Best practices</th><th>SEO</th><th>Evidence</th></tr></thead><tbody>${rows}</tbody></table></main></html>`);
-  const latest = path.join(root, 'reports/lighthouse/latest.html');
+  if (captureOnly) {
+    const shots = result.pages.map(p => `<article><h2>${escape(p.role)} ${escape(p.route)} (${escape(p.device)})</h2>${p.error ? `<p>${escape(p.error)}</p>` : `<a href="${p.screenshot}"><img loading="lazy" src="${p.screenshot}" alt="${escape(p.role+' '+p.route+' '+p.device)}" style="max-width:100%;border:1px solid #ddd"></a>`}</article>`).join('');
+    fs.writeFileSync(path.join(output,'index.html'),`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EcoTrack interface catalog</title><style>body{font:16px Arial;margin:24px}article{margin-bottom:32px;max-width:960px}h2{font-size:18px}</style><main><h1>EcoTrack interface catalog</h1><p>Local production build with synthetic data. Desktop 1440px, tablet 768px and mobile 375px. Captures document observed screens; they do not certify every interaction, accessibility compliance or real project certification.</p>${shots}</main></html>`);
+  }
+  const latest = path.join(root, reportRoot, 'latest.html');
   fs.writeFileSync(latest, `<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${path.basename(output)}/index.html"><title>Latest EcoTrack audit</title><a href="${path.basename(output)}/index.html">Open latest audit</a></html>`);
 }
 
@@ -112,6 +118,24 @@ try {
             await page.locator('#login-email').fill(`${role === 'admin' ? 'audit-admin' : 'audit-user'}@example.test`); await page.locator('#login-password').fill(password);
             await page.click('button[type="submit"]'); await page.waitForFunction(() => location.pathname === '/dashboard'); await page.waitForNetworkIdle();
           }
+        }
+        if (captureOnly) {
+          const widths = {desktop:1440,tablet:768,mobile:375};
+          await page.setViewport({width:widths[device],height:900,deviceScaleFactor:1});
+          await page.goto(base+target.route,{waitUntil:'networkidle0',timeout:90000});
+          if (new URL(page.url()).pathname !== target.route) throw new Error('Unexpected screenshot redirect');
+          if (role !== 'public') {
+            const actual = await page.evaluate(()=>JSON.parse(sessionStorage.getItem('ecotrack_auth_user')||'{}').role);
+            if (actual !== (role === 'admin'?'ADMIN':'COMPANY_USER')) throw new Error('Screenshot role was not preserved');
+          }
+          await page.evaluate(()=>document.fonts.ready);
+          entry.viewport = {width:widths[device],height:900};
+          entry.screenshot = name+'.png'; entry.report=name+'.html';
+          await page.screenshot({path:path.join(output,entry.screenshot),fullPage:true});
+          fs.writeFileSync(path.join(output,entry.report),`<!doctype html><html lang="en"><meta charset="utf-8"><title>EcoTrack capture</title><h1>${escape(role+' '+target.route+' '+device)}</h1><img src="${entry.screenshot}" alt="Observed interface" style="max-width:100%"></html>`);
+          result.pages.push(entry); saveSummary();
+          console.log(`Captured ${device} ${role} ${target.route}`);
+          continue;
         }
         // disableStorageReset preserves auth but also skips Lighthouse cache clearing.
         // Clear only HTTP cache explicitly; never clear the signed-in session.
