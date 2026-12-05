@@ -73,6 +73,7 @@ try {
   suite('REG-SECURITY','Login throttling and authentication boundaries','auth-security.test.js');
   suite('REG-SHARED-AUTH','Shared login limits and session revocation','shared-auth.test.js');
   suite('REG-SOURCES','Source applicability and reference inventory boundaries','source-references.test.js');
+  suite('REG-DB-READY','Disposable database startup recovery','postgres-ready.test.js');
   child('manual-accessibility.js');
   suite('REG-BDD','Executable requirements acceptance scenarios','run-bdd.js');
   suite('REG-COMPONENTS','Isolated components and session context','run-frontend-unit.js');
