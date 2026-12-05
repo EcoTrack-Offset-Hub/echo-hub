@@ -14,7 +14,6 @@ import { useAuthSession } from "@/lib/auth/AuthSessionProvider";
 import {
   Calendar,
   ChevronDown,
-  ChevronRight,
   TrendingDown,
   TrendingUp,
   FileText,
@@ -29,7 +28,6 @@ import {
   Coins,
   Clock,
   ArrowRight,
-  PlusCircle,
   AlertCircle,
   RefreshCw,
   Loader2,
@@ -203,7 +201,6 @@ function CompanyDashboard() {
         {/* Main Content Render */}
         {data && (
           <>
-            <EmissionsThresholdNotice threshold={data.emissionsThreshold} total={data.emissions.current} period={data.period.displayRange} />
             {/* ROW 1: 3 Top Summary KPI Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               {/* Card 1: Current Period Emissions */}
@@ -469,7 +466,7 @@ function CompanyDashboard() {
               </div>
             </div>
 
-            {/* ROW 3: Carbon Offsets Portfolio (8 cols) + Quick Actions (4 cols) */}
+            {/* ROW 3: Carbon Offsets Portfolio (8 cols) + Monthly Threshold (4 cols) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               {/* Offsets Overview Card (8 cols) */}
               <div className="lg:col-span-8 bg-white p-5 sm:p-6 rounded-2xl border border-[#E2E8E3] shadow-xs flex flex-col justify-between">
@@ -564,81 +561,8 @@ function CompanyDashboard() {
                 </div>
               </div>
 
-              {/* Quick Actions (4 cols) matching Figma */}
-              <div className="lg:col-span-4 bg-white p-5 rounded-2xl border border-[#E2E8E3] shadow-xs flex flex-col justify-between">
-                <h3 className="text-sm font-bold text-[#111827] pb-3 border-b border-[#F3F4F6]">
-                  Quick Actions
-                </h3>
-
-                <div className="space-y-2.5 py-3 flex-1 flex flex-col justify-center">
-                  {/* Action 1: Log Activity Data */}
-                  <Link
-                    href="/emissions"
-                    className="p-3 rounded-xl border border-[#E2E8E3] hover:border-[#2E7D32] hover:bg-[#F8FAF8] transition-all flex items-center justify-between group cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-[#E8F5E9] text-[#2E7D32] flex items-center justify-center group-hover:bg-[#2E7D32] group-hover:text-white transition-colors">
-                        <PlusCircle className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-[#111827]">Log Activity Data</p>
-                        <p className="text-[11px] text-[#5F6B61]">Add electricity, fuel or travel data</p>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-[#6B7280] group-hover:text-[#2E7D32] transition-colors" />
-                  </Link>
-
-                  {/* Action 2: View Calculation Details */}
-                  <Link
-                    href="/emissions"
-                    className="p-3 rounded-xl border border-[#E2E8E3] hover:border-[#0284C7] hover:bg-[#F0F9FF] transition-all flex items-center justify-between group cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-[#E0F2FE] text-[#0369A1] flex items-center justify-center group-hover:bg-[#0284C7] group-hover:text-white transition-colors">
-                        <Calculator className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-[#111827]">View Calculation Details</p>
-                        <p className="text-[11px] text-[#5F6B61]">See how your emissions are calculated</p>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-[#6B7280] group-hover:text-[#0369A1] transition-colors" />
-                  </Link>
-
-                  {/* Action 3: Explore Offset Projects */}
-                  <Link
-                    href="/marketplace"
-                    className="p-3 rounded-xl border border-[#E2E8E3] hover:border-[#7E22CE] hover:bg-[#FAF5FF] transition-all flex items-center justify-between group cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-[#F3E8FF] text-[#7E22CE] flex items-center justify-center group-hover:bg-[#7E22CE] group-hover:text-white transition-colors">
-                        <Clock className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-[#111827]">Explore Offset Projects</p>
-                        <p className="text-[11px] text-[#5F6B61]">Browse verified carbon credit projects</p>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-[#6B7280] group-hover:text-[#7E22CE] transition-colors" />
-                  </Link>
-
-                  {/* Action 4: Generate Report */}
-                  <Link
-                    href="/reports"
-                    className="p-3 rounded-xl border border-[#E2E8E3] hover:border-[#D97706] hover:bg-[#FFFBEB] transition-all flex items-center justify-between group cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-[#FEF3C7] text-[#D97706] flex items-center justify-center group-hover:bg-[#D97706] group-hover:text-white transition-colors">
-                        <FileText className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-[#111827]">Generate Report</p>
-                        <p className="text-[11px] text-[#5F6B61]">Export your sustainability data</p>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-[#6B7280] group-hover:text-[#D97706] transition-colors" />
-                  </Link>
-                </div>
+              <div className="lg:col-span-4">
+                <EmissionsThresholdNotice threshold={data.emissionsThreshold} total={data.emissions.current} period={data.period.displayRange} />
               </div>
             </div>
           </>
