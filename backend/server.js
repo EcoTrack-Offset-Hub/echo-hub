@@ -4,6 +4,7 @@ const { decimal } = require('./services/precision');
 const express = require("express");
 const cors = require("cors");
 const compression = require("compression");
+const { createLoginLimiter } = require('./middleware/loginLimiter');
 
 // Load server-only environment variables from backend/.env.
 require("dotenv").config({ path: require("path").join(__dirname, ".env") });
@@ -171,8 +172,11 @@ app.get(["/health", "/api/health"], async (_req, res) => {
 });
 
 // Login: verify credentials and return a signed access token.
-app.post("/api/auth/login", async (req, res, next) => {
+app.post("/api/auth/login", createLoginLimiter({store: new (require('./middleware/postgresRateLimitStore').PostgresRateLimitStore)(getDb)}), async (req, res, next) => {
   try {
+    if (typeof req.body?.email !== 'string' || typeof req.body?.password !== 'string' || req.body.email.length > 320 || req.body.password.length > 1024) {
+      return res.status(400).json({ success: false, error: 'Enter a valid email and password.' });
+    }
     const email = String(req.body?.email || "").trim().toLowerCase();
     const password = String(req.body?.password || "");
     if (!email || !password) {
@@ -200,7 +204,18 @@ app.post("/api/auth/login", async (req, res, next) => {
   }
 });
 
+app.post('/api/auth/logout', (req,res,next) => requireAuth(req,res,next,{allowInactiveCompany:true}), async (req, res, next) => {
+  try {
+    await require('./services/authSessions').revokeSession(req.authToken, req.user.exp);
+    res.json({ success: true, data: { signedOut: true } });
+  } catch (error) { next(error); }
+});
+
 // Calculate an emission only; this route does not write to the database.
+app.get('/api/source-references', (_req, res) => {
+  res.json({ success: true, data: require('./data/source-references.json') });
+});
+
 app.post("/api/emissions/calculate", requireAuth, async (req, res) => {
   const errors = validateInput(req.body || {});
   if (Object.keys(errors).length) {

@@ -1,0 +1,74 @@
+{
+  "reviewedOn": "2026-12-05",
+  "factors": [
+    {
+      "id": "doe-mindanao-2022-2024",
+      "title": "DOE Mindanao grid factors, 2022–2024",
+      "publisher": "Philippines Department of Energy",
+      "location": "Philippines — Mindanao grid",
+      "dataPeriod": "2022–2024",
+      "unit": "t CO2/MWh",
+      "values": "Operating margin 0.8519; build margin 0.7427; combined margin 0.8246 (wind/solar) or 0.7973 (other projects)",
+      "url": "https://doe.gov.ph/national-grid-emission-factor",
+      "documentUrl": "https://d24qbtp4vooyzi.cloudfront.net/api/media/file/National%20Grid%20Emission%20Factor.pdf?prefix=dev/media",
+      "page": 2,
+      "sourceVerified": true,
+      "approvedForCurrentCalculation": false,
+      "reason": "These are project/marginal CO2 factors, not a location-based grid-average CO2e inventory factor. They must not replace the current electricity factor merely because the grid matches."
+    },
+    {
+      "id": "ghg-scope-2-guidance",
+      "title": "GHG Protocol Scope 2 Guidance, section 6.10",
+      "publisher": "World Resources Institute / World Business Council for Sustainable Development",
+      "location": "International methodology",
+      "dataPeriod": "2015 guidance",
+      "unit": "Methodology reference; no numeric factor",
+      "values": "Location-based inventories require representative grid-average emissions. Marginal project factors are not interchangeable.",
+      "url": "https://ghgprotocol.org/scope-2-guidance",
+      "documentUrl": "https://ghgprotocol.org/sites/default/files/2023-03/Scope%202%20Guidance.pdf",
+      "page": 54,
+      "sourceVerified": true,
+      "approvedForCurrentCalculation": false,
+      "reason": "Obtain a suitable grid-average dataset and review gas coverage, year, geography and units before publishing a replacement."
+    }
+  ],
+  "projects": [
+    {
+      "id": "reference-vcs-3356",
+      "registryId": "VCS 3356",
+      "title": "Changing Lives via Improved Cooking Initiatives – Philippines",
+      "country": "Philippines",
+      "type": "Clean cooking",
+      "registryUrl": "https://registry.verra.org/verra/public/program/VCS/projects/3356",
+      "evidenceUrl": "https://amia.da.gov.ph/wp-content/uploads/2024/05/Institutionalization-of-Climate-Resilient-Agriculture_Carbon-Credits-For-Soil-Organic-Sequestration_2024.pdf",
+      "evidencePublisher": "Philippines Department of Agriculture, 2024 study, Table 4",
+      "observedStatus": "Registered in the 2024 study; current registry status requires rechecking",
+      "sourceVerified": true,
+      "purchasable": false,
+      "notice": "Reference only. EcoTrack has no documented allocation or authority to sell this project's credits. No price or available inventory is asserted."
+    },
+    {
+      "id": "reference-vcs-5170",
+      "registryId": "VCS 5170",
+      "title": "Supporting Ancestral Domains — Mount Mantalingahan Protected Landscape",
+      "country": "Philippines — Southern Palawan",
+      "type": "Forest conservation",
+      "registryUrl": "https://registry.verra.org/verra/public/program/VCS/projects/5170",
+      "evidenceUrl": "https://registry.verra.org/verra/public/program/VCS/projects/5170",
+      "evidencePublisher": "Verra public registry",
+      "observedStatus": "Pipeline listing (under development) approved; not registered credits",
+      "sourceVerified": true,
+      "purchasable": false,
+      "notice": "Verified reference to an existing registry listing, not a certification claim. No EcoTrack inventory, price or sale authorization is established."
+    }
+  ],
+  "categoryReviewNeeds": {
+    "Purchased Electricity": "Mindanao grid-average factor, reporting year and CO2e gas coverage",
+    "Fleet & Fuel": "Fuel type, blend, combustion boundary and country/year",
+    "Facilities": "Actual fuel/process, calorific basis and gas volume conditions",
+    "Business Travel": "Transport mode, class, distance and radiative-forcing policy",
+    "Purchased Goods": "Specific material/product and supplier life-cycle boundary",
+    "Logistics & Freight": "Vehicle/mode, payload and distance; generic per-shipment factors are insufficient",
+    "Other": "Define the activity and unit before choosing a factor"
+  }
+}

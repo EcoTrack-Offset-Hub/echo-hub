@@ -49,6 +49,9 @@ async function run() {
     const email='browser@automation.test',password='BrowserTestOnly!2026';
     await db.query("INSERT INTO companies(id,name) VALUES('browser-company','Browser Test Company')");
     await db.query("INSERT INTO users(id,email,password_hash,role,company_id) VALUES('browser-user',$1,$2,'COMPANY_USER','browser-company')",[email,hashPassword(password)]);
+    await db.query("INSERT INTO users(id,email,password_hash,role,company_id) VALUES('browser-admin','browser-admin@automation.test',$1,'ADMIN',NULL)",[hashPassword(password)]);
+    await db.query("INSERT INTO emission_factor_versions(category,factor,unit,methodology,standard,default_scope,source_reference,assumptions) VALUES('Purchased Electricity',0.42,'kg CO2e/kWh','Synthetic browser method','Demo only','Scope 2','Browser fixture','Not a real factor')");
+    await db.query("INSERT INTO offset_projects(id,name,location,country,type,standard,description,price_per_tonne,available_tco2e,lifecycle_status,registry_ref,registry_url,certification_evidence,certification_reviewed_at) VALUES('browser-project','Browser Demo Project','Mindanao','Philippines','Forest','Demo only','Fictional browser fixture',12.5,1000,'Active','DEMO-BROWSER','https://example.test/demo','DEMO ONLY test evidence',now())");
     const now=new Date();now.setUTCDate(1);
     const fixture=new Map();
     for(let i=0;i<12;i++) {
@@ -169,7 +172,8 @@ async function run() {
     await context.setOffline(false);
     result.assertions.push('Offline login shows a reconnect message and releases its pending button without replacing the existing session.');
     assert.deepEqual(pageErrors, [], 'Network changes must not crash the browser page');
-    result.status='PASS';result.detail='Real Chromium sign-in, 3M/6M/12M chart changes, saved-value tooltips, tooltip dismissal, keyboard focus, and four network-profile interactions passed. Screenshots and a Playwright trace were saved.';
+    await require('./browser-workflows')({page,context,base:frontendBase,apiBase,db,output,password,result});
+    result.status='PASS';result.detail='Chromium chart/network checks, selected company/admin writes, report export, API error recovery and 36 desktop/mobile axe scans passed. Keyboard checks passed; screen-reader sign-off and axe incomplete checks require human review. See workflows.json and trace.zip.';
     console.log('[PASS] TC-05.4 Browser chart hover, 3M/6M/12M controls and keyboard tooltip interactions.');
   } catch(error) {
     result.detail=error.message;process.exitCode=1;console.error('[FAIL] TC-05.4 '+error.message);

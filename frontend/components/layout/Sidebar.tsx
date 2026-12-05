@@ -51,9 +51,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { label: "Reports", href: "/reports", icon: FileText },
   ];
 
-  const handleLogout = () => {
-    authService.logout();
-    router.push("/login");
+  const handleLogout = async () => {
+    try {
+      await authService.logout();
+      router.push("/login");
+    } catch {
+      window.alert('Sign out could not be confirmed. Reconnect and try again.');
+    }
   };
 
   const content = (

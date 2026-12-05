@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Respect the project owner's intentional removal of generated agent files.
+  agentRules: false,
   // Keep browser automation separate from a developer's running Next.js instance.
   distDir: process.env.ECOTRACK_AUDIT === "1" ? ".next-audit" : process.env.ECOTRACK_BROWSER_TEST === "1" ? ".next-browser-tests" : ".next",
   ...(process.env.ECOTRACK_AUDIT === "1" ? { typescript: { tsconfigPath: "tsconfig.audit.json" } } : {}),

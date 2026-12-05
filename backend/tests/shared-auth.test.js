@@ -1,0 +1,54 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path');
+const { PGlite } = require('@electric-sql/pglite');
+const express = require('express');
+const { createLoginLimiter } = require('../middleware/loginLimiter');
+const { PostgresRateLimitStore } = require('../middleware/postgresRateLimitStore');
+(async()=>{
+  const db = new PGlite();
+  for(const name of fs.readdirSync(path.join(__dirname,'../migrations')).filter(f=>f.endsWith('.sql')).sort()) await db.exec(fs.readFileSync(path.join(__dirname,'../migrations',name),'utf8'));
+  process.env.DATABASE_URL='postgresql://isolated-shared-auth';
+  process.env.AUTH_JWT_SECRET='isolated-shared-auth-secret-at-least-32';
+  require('pg').Pool=class{query(sql,args){return db.query(sql,args);} async connect(){return {query:(sql,args)=>db.query(sql,args),release(){}};}};
+  const {app}=require('../server');const {hashPassword}=require('../middleware/auth');
+  const getDb=async()=>db;
+  const stores=[new PostgresRateLimitStore(getDb),new PostgresRateLimitStore(getDb)];
+  // Independent middleware/store instances represent two backend replicas.
+  const testApp=express();
+  stores.forEach((store,i)=>testApp.post('/replica-'+i,createLoginLimiter({store,limit:2,windowMs:60000}),(req,res)=>res.status(req.query.ok?200:401).json({success:!!req.query.ok})));
+  testApp.use(app);
+  await db.query("INSERT INTO companies(id,name) VALUES('auth-co','Auth Company')");
+  for(const [id,role,co]of[['admin','ADMIN',null],['company','COMPANY_USER','auth-co']]) await db.query('INSERT INTO users(id,email,password_hash,role,company_id) VALUES($1,$2,$3,$4,$5)',[id,id+'@security.test',hashPassword('TestingOnly!2026'),role,co]);
+  const server=testApp.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port;
+  const call=async(url,token,body)=>{const r=await fetch(base+url,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,body:await r.json()};};
+  const login=async id=>{const r=await call('/api/auth/login',null,{email:id+'@security.test',password:'TestingOnly!2026'});assert.equal(r.status,200);return r.body.data.token;};
+  try{
+    for(let i=0;i<3;i++)assert.equal((await fetch(base+'/replica-0?ok=1',{method:'POST'})).status,200);
+    assert.equal((await fetch(base+'/replica-0',{method:'POST'})).status,401);
+    assert.equal((await fetch(base+'/replica-1',{method:'POST'})).status,401);
+    assert.equal((await fetch(base+'/replica-0',{method:'POST',headers:{'X-Forwarded-For':'198.51.100.2'}})).status,429);
+    await db.query("UPDATE auth_login_attempts SET reset_at=now()-interval '1 second'");
+    assert.equal((await fetch(base+'/replica-1',{method:'POST'})).status,401);
+    const store=new PostgresRateLimitStore(getDb);store.init({windowMs:60000});
+    const hits=await Promise.all(Array.from({length:20},()=>store.increment('parallel-test')));
+    assert.deepEqual(hits.map(x=>x.totalHits).sort((a,b)=>a-b),Array.from({length:20},(_,i)=>i+1));
+    await db.query('DELETE FROM auth_login_attempts');
+    const admin=await login('admin'),first=await login('company'),second=await login('company');
+    assert.notEqual(first,second,'Each session has a distinct ID, including logins in the same second');
+    assert.equal((await call('/api/emissions',first)).status,200);
+    assert.equal((await call('/api/auth/logout',first,{})).status,200);
+    assert.equal((await call('/api/emissions',first)).status,401,'A copied signed-out token is revoked');
+    assert.equal((await call('/api/emissions',second)).status,200,'Logout affects the selected session only');
+    const reset=await call('/api/companies/auth-co/reset-password',admin,{newPassword:'ReplacementOnly!2026',confirmPassword:'ReplacementOnly!2026'});
+    assert.equal(reset.status,200);
+    assert.equal((await call('/api/emissions',second)).status,401,'Password reset invalidates every old company session');
+    const fresh=await call('/api/auth/login',null,{email:'company@security.test',password:'ReplacementOnly!2026'});assert.equal(fresh.status,200);
+    assert.equal((await call('/api/emissions',fresh.body.data.token)).status,200);
+    await db.query("UPDATE companies SET status='Inactive' WHERE id='auth-co'");
+    assert.equal((await call('/api/emissions',fresh.body.data.token)).status,403);
+    assert.equal((await call('/api/auth/logout',fresh.body.data.token,{})).status,200,'Inactive company users can still revoke their session');
+    assert.equal((await call('/api/auth/login',null,{email:'company@security.test',password:'TestingOnly!2026'})).status,401);
+    const saved=(await db.query('SELECT * FROM auth_revoked_tokens')).rows;assert.equal(saved.length,2);assert(!JSON.stringify(saved).includes(first));
+    console.log('PASS: shared login quota across replicas, expiry recovery, 20 atomic increments, token revocation, session isolation and password-reset invalidation.');
+  }finally{await new Promise(r=>server.close(r));await db.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

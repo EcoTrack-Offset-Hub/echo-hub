@@ -232,6 +232,7 @@ async function initializeSchema(db) {
   await db.query(require("fs").readFileSync(require("path").join(__dirname, "../migrations/006_trustworthy_calculations.sql"), "utf8"));
   await db.query(require("fs").readFileSync(require("path").join(__dirname, "../migrations/007_company_emissions_threshold.sql"), "utf8"));
   await db.query(require("fs").readFileSync(require("path").join(__dirname, "../migrations/008_admin_operations.sql"), "utf8"));
+  await db.query(require("fs").readFileSync(require("path").join(__dirname, "../migrations/011_shared_auth_security.sql"), "utf8"));
   for (const [category, meta] of Object.entries(SERVER_EMISSION_FACTORS)) {
     await db.query(`INSERT INTO emission_factor_versions(category,factor,unit,methodology,standard,default_scope)
       SELECT $1,$2,$3,$4,$5,$6 WHERE NOT EXISTS(SELECT 1 FROM emission_factor_versions WHERE category=$1)`,
@@ -486,7 +487,7 @@ async function deleteEmissionRecord(id, companyId) {
 // Authentication lookup: returns a user and stored password hash by email.
 async function findUserByEmail(email) {
   const db = await getDb();
-  const { rows } = await db.query('SELECT id, email, password_hash as "passwordHash", role, company_id as "companyId" FROM users WHERE email = $1', [email]);
+  const { rows } = await db.query('SELECT id, email, password_hash as "passwordHash", role, company_id as "companyId", COALESCE((SELECT version FROM auth_session_versions WHERE user_id=users.id),0)::int AS "sessionVersion" FROM users WHERE email = $1', [email]);
   return rows[0] || null;
 }
 

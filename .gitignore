@@ -36,3 +36,7 @@ frontend/.env.local
 # Generated production page audits
 reports/lighthouse/
 frontend/.next-audit/
+reports/acceptance/
+reports/components/
+reports/interfaces/
+reports/accessibility/

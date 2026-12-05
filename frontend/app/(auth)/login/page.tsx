@@ -23,7 +23,6 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -262,22 +261,14 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {/* Remember Me & Forgot Password */}
+            {/* Session lifetime and administrator-assisted recovery */}
             <div className="flex items-center justify-between text-xs">
-              <label className="flex items-center gap-2 cursor-pointer select-none text-[#4B5563]">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded border-[#CBD5E1] text-[#2E7D32] focus:ring-[#2E7D32]"
-                />
-                <span>Remember me</span>
-              </label>
+              <p className="max-w-[15rem] text-[#4B5563]">Your session stays in this tab for up to 8 hours.</p>
 
               <button
                 type="button"
                 onClick={() =>
-                  alert("Please contact your organization administrator to reset your corporate single sign-on credentials.")
+                  alert("Please contact your organization administrator to reset your EcoTrack password.")
                 }
                 className="min-h-11 px-2 font-medium text-[#2E7D32] hover:text-[#1B5E20] hover:underline"
               >

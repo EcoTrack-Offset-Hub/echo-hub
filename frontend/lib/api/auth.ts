@@ -1,4 +1,4 @@
-import { apiClient } from "./client";
+import { apiClient, ApiError } from "./client";
 import { logout as clearSession } from "@/lib/auth/session";
 import { AuthenticatedUser } from "@/types";
 
@@ -30,6 +30,9 @@ export const authApi = {
   },
 
   async logout(): Promise<void> {
+    // Clear the browser only after the server has invalidated this token.
+    try { await apiClient('/api/auth/logout', { method: 'POST' }); }
+    catch (error) { if (!(error instanceof ApiError) || error.status !== 401) throw error; }
     clearSession();
   },
 };
