@@ -1,4 +1,5 @@
 "use client";
+import { dashboardNumber } from "@/lib/dashboardNumbers";
 import {csvCell} from "@/lib/utils/csv";
 import React, { useCallback, useEffect, useState } from "react";
 import { Header } from "@/components/layout/Header";
@@ -115,7 +116,7 @@ export default function ReportsPage() {
                 <Metric
                   icon={<FileText className="w-4 h-4" />}
                   label="Total Estimated Emissions"
-                  value={`${report.totalCo2e.toLocaleString(undefined, { maximumFractionDigits: 11 })} tCO₂e`}
+                  value={`${dashboardNumber(report.totalCo2e)} tCO₂e`}
                 />
                 <Metric
                   icon={<ShieldCheck className="w-4 h-4" />}
@@ -131,14 +132,14 @@ export default function ReportsPage() {
               <section className="bg-white rounded-2xl border border-[#E2E8E3] shadow-xs overflow-hidden">
                 <div className="px-5 py-4 border-b border-[#F3F4F6]">
                   <h3 className="text-sm font-bold text-[#111827]">Emissions by Category</h3>
-                  <p className="text-xs text-[#5F6B61]">Stored calculation results, aggregated by the backend.</p>
+                  <p className="text-xs text-[#5F6B61]">Displayed values are rounded. CSV exports retain the original precision.</p>
                 </div>
                 {report.breakdown.length ? (
                   <div className="divide-y divide-[#F3F4F6]">
                     {report.breakdown.map((item) => (
                       <div key={item.category} className="px-5 py-4 flex items-center justify-between">
                         <span className="text-sm font-semibold text-[#111827]">{item.category}</span>
-                        <span className="text-sm font-bold text-[#2E7D32]">{item.co2e.toLocaleString(undefined, { maximumFractionDigits: 11 })} tCO₂e</span>
+                        <span className="text-sm font-bold text-[#2E7D32]">{dashboardNumber(item.co2e)} tCO₂e</span>
                       </div>
                     ))}
                   </div>
