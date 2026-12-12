@@ -1,8 +1,9 @@
+import { apiOrigin } from '@/lib/api/base';
 import { NextResponse } from "next/server";
 
 // All calculations use the authenticated Express service and its versioned factors.
 export async function POST(request: Request) {
-  const base = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000").replace(/\/$/, "");
+  const base = apiOrigin();
   const endpoint = base.endsWith("/api") ? `${base}/emissions/calculate` : `${base}/api/emissions/calculate`;
   try {
     const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json", Authorization: request.headers.get("Authorization") || "" }, body: await request.text(), cache: "no-store" });

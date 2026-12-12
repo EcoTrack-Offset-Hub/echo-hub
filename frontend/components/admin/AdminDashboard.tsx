@@ -1,4 +1,5 @@
 "use client";
+import { dashboardNumber } from "@/lib/dashboardNumbers";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CompanyEmissionsAlerts } from "@/components/admin/CompanyEmissionsAlerts";
@@ -25,7 +26,7 @@ const colors = [
   "#419eaa",
 ];
 const fmt = (n: number) =>
-  n.toLocaleString("en-US", { maximumFractionDigits: 11 });
+  dashboardNumber(n);
 const card = "bg-white border border-[#e4eae7] rounded-xl p-4 md:p-5 shadow-xs min-w-0";
 function Panel({
   title,
@@ -473,7 +474,7 @@ export function AdminDashboard() {
                             },
                           ]}
                         />
-                        <p className="text-[11px] text-slate-500 mt-4 leading-relaxed">{fmt(f.active + f.outdated)} enabled for calculations. Overdue versions remain active until replaced.</p>
+                        <p className="text-[11px] text-slate-500 mt-4 leading-relaxed">{fmt(f.active + f.outdated)} enabled for calculations. Overdue versions remain enabled. Treat factors without sources as illustrative demo factors.</p>
                         {f.undated > 0 && (
                           <p className="text-[10px] text-slate-500 mt-3">
                             {f.undated} active factors have no review date.

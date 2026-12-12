@@ -20,7 +20,7 @@ const { PostgresRateLimitStore } = require('../middleware/postgresRateLimitStore
   await db.query("INSERT INTO companies(id,name) VALUES('auth-co','Auth Company')");
   for(const [id,role,co]of[['admin','ADMIN',null],['company','COMPANY_USER','auth-co']]) await db.query('INSERT INTO users(id,email,password_hash,role,company_id) VALUES($1,$2,$3,$4,$5)',[id,id+'@security.test',hashPassword('TestingOnly!2026'),role,co]);
   const server=testApp.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port;
-  const call=async(url,token,body)=>{const r=await fetch(base+url,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,body:await r.json()};};
+  const call=async(url,token,body)=>{const r=await fetch(base+url,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body && (body.projectId && body.quantityTCO2e!==undefined) ? {idempotencyKey:require("crypto").randomUUID(),...body} : body)}:{})});return {status:r.status,body:await r.json()};};
   const login=async id=>{const r=await call('/api/auth/login',null,{email:id+'@security.test',password:'TestingOnly!2026'});assert.equal(r.status,200);return r.body.data.token;};
   try{
     for(let i=0;i<3;i++)assert.equal((await fetch(base+'/replica-0?ok=1',{method:'POST'})).status,200);

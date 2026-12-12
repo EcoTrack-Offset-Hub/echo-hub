@@ -1,4 +1,4 @@
-// CMD-friendly coordinator. Default suites use isolated in-memory PostgreSQL fixtures.
+// CMD-friendly coordinator. Isolated fixtures plus an executable disposable PostgreSQL BDD scenario.
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -13,7 +13,7 @@ From the project root:
   npm --prefix backend run test:automated -- --local-concurrency
   npm --prefix backend run test:automated -- --live
 
-The local concurrency option requires Docker Desktop and uses disposable PostgreSQL.
+The BDD concurrency scenario and local concurrency option require Docker Desktop and use disposable PostgreSQL.
 The live option checks the database configured in backend/.env.
 Reports: reports/automated/latest.html, latest.json and latest.xml.`);
   process.exit(0);
@@ -69,6 +69,10 @@ try {
   if(fs.existsSync(path.join(browserOutput,'result.json')))browserEvidence=JSON.parse(fs.readFileSync(path.join(browserOutput,'result.json'),'utf8'));
   if(browserCase)Object.assign(browserCase,{status:browserRun.status==='PASS' && browserEvidence?.status==='PASS'?'PASS':'FAIL',kind:'Excel browser check',coverage:'Real Chromium frontend + isolated API',detail:browserEvidence?.detail || browserRun.detail,durationMs:browserRun.durationMs,screenshots:(browserEvidence?.screenshots || []).map(name=>'browser/'+name),assertions:browserEvidence?.assertions || [],tracePath:fs.existsSync(path.join(browserOutput,'trace.zip'))?'browser/trace.zip':undefined});
   else results.push({id:'BROWSER-SETUP',title:'Browser case mapping',kind:'Runner',status:'FAIL',coverage:'Browser execution',detail:'Missing TC-05.4 mapping',durationMs:browserRun.durationMs});
+  suite('REG-CORS','Production origin and startup guards','release.test.js');
+  suite('REG-HISTORY','Authoritative history and exact calculations','phase1-accuracy.test.js');
+  suite('REG-IDEMPOTENCY','Replay, conflict and rollback boundaries','phase2-transactions.test.js');
+  suite('REG-PDF','Ownership, purchase snapshots and PDF documents','phase3-documents.test.js');
   suite('REG-NETWORK','Frontend network failure handling','api-client-network.test.js');
   suite('REG-SECURITY','Login throttling and authentication boundaries','auth-security.test.js');
   suite('REG-SHARED-AUTH','Shared login limits and session revocation','shared-auth.test.js');

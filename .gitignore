@@ -40,3 +40,11 @@ reports/acceptance/
 reports/components/
 reports/interfaces/
 reports/accessibility/
+
+# Generated browser tests, local verification and submission packages
+/frontend/.next-browser-tests/
+/frontend/tsconfig.tsbuildinfo
+/reports/automated/
+/docs/
+/docs.zip
+coverage/

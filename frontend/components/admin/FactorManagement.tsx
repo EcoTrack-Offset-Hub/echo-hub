@@ -27,7 +27,7 @@ export function FactorManagement({ rows, loading, onAdd }: { rows: Factor[]; loa
   const current = categories.map(category => { const list = versions(category); return list.find(row => row.active) || list[0]; });
   const filtered = (allVersions ? rows : current).filter(row => value(row, "category").toLowerCase().includes(search.toLowerCase()) && (scope === "All" || row.default_scope === scope) && (status === "All" || !!row.active === (status === "Active")) && (review === "All" || (review === "Overdue" ? overdue(row) : !row.review_due)));
   const badge = (row: Factor) => <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${row.active ? "bg-green-50 text-green-800" : "bg-slate-100 text-slate-600"}`}>{row.active ? "Active" : "Inactive"}</span>;
-  const reviewDate = (row: Factor) => <><span>{date(row.review_due)}</span>{overdue(row) && <span className="block text-xs font-medium text-amber-800 mt-1">Review overdue</span>}</>;
+  const reviewDate = (row: Factor) => <><span>{date(row.review_due)}</span>{!value(row, "source_reference").trim() && <span className="block text-xs text-slate-600">Illustrative demo factor · source missing</span>}{overdue(row) && <span className="block text-xs font-medium text-amber-800 mt-1">Review overdue</span>}</>;
 
   return <>
     <SourceReferences kind="factors" />

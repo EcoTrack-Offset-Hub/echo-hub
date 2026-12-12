@@ -34,7 +34,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const { user, selectedCompanyId, companies, isAdminWorkspace } = useAuthSession();
   const activeCompanyName =
     companies.find((c) => c.id === selectedCompanyId)?.name ||
-    (selectedCompanyId === "company-b" ? "Company B" : "Company A");
+    "Organization";
 
   const navItems = isAdminWorkspace ? [
     { label: "Admin Dashboard", href: "/dashboard", icon: LayoutDashboard },

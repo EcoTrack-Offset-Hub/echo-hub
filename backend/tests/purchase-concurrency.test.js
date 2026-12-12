@@ -17,7 +17,7 @@ async function run() {
     await control.query(`CREATE SCHEMA ${schema}`); created = true;
     pool = new RealPool({ ...config, options: `-c search_path=${schema}` });
     assert.equal((await pool.query('SELECT current_schema() AS name')).rows[0].name, schema);
-    for (const file of ['001_auth_company_emissions.sql', '002_marketplace_and_transactions.sql', '003_company_status.sql', '004_admin_dashboard.sql', '006_trustworthy_calculations.sql', '007_company_emissions_threshold.sql', '008_admin_operations.sql'])
+    for (const file of ['001_auth_company_emissions.sql', '002_marketplace_and_transactions.sql', '003_company_status.sql', '004_admin_dashboard.sql', '006_trustworthy_calculations.sql', '007_company_emissions_threshold.sql', '008_admin_operations.sql', '013_purchase_idempotency.sql', '014_purchase_document_snapshot.sql'])
       await pool.query(fs.readFileSync(path.join(__dirname, '../migrations', file), 'utf8'));
     pg.Pool = class { constructor() { return pool; } };
     const { purchaseCredits } = require('../config/db');
@@ -42,6 +42,14 @@ async function run() {
     assert.equal(burst.filter(r=>r.status==='rejected').length,10);
     assert.equal((await pool.query("SELECT available_tco2e FROM offset_projects WHERE id='burst'")).rows[0].available_tco2e,'0.00');
     assert.equal((await pool.query("SELECT count(*)::int AS n FROM transactions WHERE project_id='burst'")).rows[0].n,10);
+    await pool.query("INSERT INTO offset_projects(id,name,location,country,type,standard,description,price_per_tonne,available_tco2e,lifecycle_status,registry_url,certification_evidence,certification_reviewed_at) VALUES('idem','Idempotency fixture','PH','PH','Forest','Test','Test only',10,10,'Active','https://example.test/registry','Synthetic',now())");
+    const same=await Promise.all(Array.from({length:10},()=>purchaseCredits({companyId:'a',projectId:'idem',quantityTCO2e:'1.25',idempotencyKey:'shared-request-123'})));
+    assert.equal(new Set(same.map(r=>r.order.id)).size,1);
+    assert.equal((await pool.query("SELECT available_tco2e FROM offset_projects WHERE id='idem'")).rows[0].available_tco2e,'8.75');
+    assert.equal((await pool.query("SELECT count(*)::int AS n FROM transactions WHERE project_id='idem'")).rows[0].n,1);
+    await assert.rejects(purchaseCredits({companyId:'a',projectId:'idem',quantityTCO2e:'2',idempotencyKey:'shared-request-123'}),e=>e.status===409);
+    const other=await purchaseCredits({companyId:'b',projectId:'idem',quantityTCO2e:'1.25',idempotencyKey:'shared-request-123'});assert.notEqual(other.order.id,same[0].order.id);
+    console.log('PASS: ten simultaneous identical keys replay one transaction; conflicting payload rejects; another organization has an independent key scope.');
     console.log('PASS: 20 competing purchases preserve exact fractional inventory and transaction counts.');
     console.log('PASS: TC-06.6 simultaneous 5000 + 5000 purchases against 5000 inventory.');
     console.log('PASS: simultaneous PostgreSQL purchases cannot oversell inventory.');

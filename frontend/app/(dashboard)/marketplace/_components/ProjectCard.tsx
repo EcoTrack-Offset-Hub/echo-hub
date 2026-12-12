@@ -5,6 +5,7 @@ import { MarketplaceProject } from "@/types";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Heart, MapPin, Layers, Award } from "lucide-react";
+import {getAuthenticatedUser} from "@/lib/auth/session";
 import { cn } from "@/lib/utils/cn";
 
 interface ProjectCardProps {
@@ -22,20 +23,18 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
   onPurchase,
   onToggleSave,
 }) => {
-  const [isSaved, setIsSaved] = useState(project.isSaved || false);
+  const [isSaved, setIsSaved] = useState(()=>typeof window!=='undefined' && window.sessionStorage.getItem(`eco_saved_project:${getAuthenticatedUser()?.id || "anonymous"}:${project.id}`)==='true');
 
   const handleHeartClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    window.sessionStorage.setItem(`eco_saved_project:${getAuthenticatedUser()?.id || "anonymous"}:${project.id}`,String(!isSaved));
     setIsSaved(!isSaved);
     if (onToggleSave) onToggleSave(project.id);
   };
 
   const handleAction = () => {
-    if (onPurchase) {
-      onPurchase(project);
-    } else if (onSelectProject) {
-      onSelectProject(project);
-    }
+    if (onSelectProject) onSelectProject(project);
+    else if (onPurchase) onPurchase(project);
   };
 
   return (
@@ -142,11 +141,12 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
                 "p-2 rounded-lg border border-[#E2E8E3] hover:bg-[#F9FAFB] transition-colors cursor-pointer flex items-center gap-1 text-xs font-medium",
                 isSaved ? "text-[#DC2626] border-[#FECACA] bg-[#FEF2F2]" : "text-[#6B7280]"
               )}
+              aria-pressed={isSaved}
             >
               <Heart
                 className={cn("w-4 h-4", isSaved ? "fill-current text-[#DC2626]" : "")}
               />
-              <span className="hidden sm:inline">Save</span>
+              <span className="hidden sm:inline">{isSaved ? "Saved" : "Save"}</span>
             </button>
           </div>
         </div>

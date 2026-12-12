@@ -30,7 +30,7 @@ async function run() {
   const server = app.listen(0); await new Promise(resolve => server.once('listening', resolve));
   const base = 'http://localhost:' + server.address().port;
   async function request(url, token = admin, body, method = body ? 'POST' : 'GET') {
-    const response = await fetch(base + url, { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const response = await fetch(base + url, { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body && (body.projectId && body.quantityTCO2e!==undefined) ? {idempotencyKey:require("crypto").randomUUID(),...body} : body) } : {}) });
     return { status: response.status, body: await response.json() };
   }
   try {

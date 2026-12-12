@@ -22,11 +22,7 @@ export const ScopeDonutChart: React.FC<ScopeDonutChartProps> = ({
   total,
   unit = "tCO₂e",
   title = "Emissions by Scope",
-  segments = [
-    { scope: "Scope 1", percentage: 29.9, amount: "742 tCO₂e", color: "#16A34A" },
-    { scope: "Scope 2", percentage: 39.6, amount: "986 tCO₂e", color: "#0284C7" },
-    { scope: "Scope 3", percentage: 30.5, amount: "759 tCO₂e", color: "#10B981" },
-  ],
+  segments = [],
   className,
 }) => {
   // SVG Donut calculation

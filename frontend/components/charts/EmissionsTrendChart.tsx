@@ -1,5 +1,6 @@
 "use client";
 
+import { dashboardNumber } from "@/lib/dashboardNumbers";
 import React, { useId, useState } from "react";
 import { cn } from "@/lib/utils/cn";
 import { BarChart3 } from "lucide-react";
@@ -9,6 +10,9 @@ export interface TrendDataPoint {
   month: string;
   shortMonth?: string;
   emissions: number;
+  emissionsExact?: string;
+  hasData?: boolean;
+  recordCount?: number;
 }
 
 interface EmissionsTrendChartProps {
@@ -32,8 +36,7 @@ export const EmissionsTrendChart: React.FC<EmissionsTrendChartProps> = ({
   const tooltipId = useId();
   // Check if we actually have enough data to draw a trend line
   const validPoints = data.filter((d) => Number.isFinite(d.emissions));
-  const distinctNonZero = validPoints.filter((d) => d.emissions > 0).length;
-  const showEmpty = !hasEnoughData || validPoints.length < 2 || (validPoints.length > 0 && distinctNonZero < 1);
+  const showEmpty = !hasEnoughData || validPoints.filter(d=>d.hasData!==false).length < 2;
   const activePoint = validPoints.find(point => point.period === activePeriod);
 
   // SVG dimensions
@@ -63,8 +66,9 @@ export const EmissionsTrendChart: React.FC<EmissionsTrendChartProps> = ({
 
   // Build points & area path
   const points = validPoints.map((d, i) => `${getX(i)},${getY(d.emissions)}`).join(" ");
+  const lineSegments = validPoints.reduce<string[]>((groups,d,i)=>{ if(d.hasData===false) groups.push(""); else groups[groups.length-1]+=` ${getX(i)},${getY(d.emissions)}`; return groups; },[""]).filter(Boolean);
   const areaPoints =
-    validPoints.length > 1
+    validPoints.length > 1 && validPoints.every(d=>d.hasData!==false)
       ? `${points} ${getX(validPoints.length - 1)},${height - padding.bottom} ${getX(0)},${height - padding.bottom}`
       : "";
 
@@ -90,7 +94,7 @@ export const EmissionsTrendChart: React.FC<EmissionsTrendChartProps> = ({
       <div className="flex items-center justify-between pb-3 border-b border-[#F3F4F6]">
         <div>
           <h3 className="text-sm font-bold text-[#111827]">Emissions Trend</h3>
-          <p className="text-xs text-[#5F6B61]">Total carbon footprint (tCO₂e)</p>
+          <p className="text-xs text-[#5F6B61]">Saved reporting-month totals (tCO₂e); gaps mean no recorded activity.</p>
         </div>
 
         {/* Time period filter pills */}
@@ -164,16 +168,7 @@ export const EmissionsTrendChart: React.FC<EmissionsTrendChartProps> = ({
             {areaPoints && <polygon points={areaPoints} fill="url(#trendAreaGradient)" />}
 
             {/* Line stroke */}
-            {points && (
-              <polyline
-                fill="none"
-                stroke="#2E7D32"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                points={points}
-              />
-            )}
+            {lineSegments.map((segment,i)=><polyline key={i} fill="none" stroke="#2E7D32" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" points={segment} />)}
 
             {/* Data Points */}
             {validPoints.map((d, i) => {
@@ -188,7 +183,7 @@ export const EmissionsTrendChart: React.FC<EmissionsTrendChartProps> = ({
                   role="button"
                   tabIndex={0}
                   data-period={d.period}
-                  aria-label={`${label} ${year}: ${d.emissions.toLocaleString(undefined, { maximumFractionDigits: 11 })} tCO₂e`}
+                  aria-label={d.hasData===false ? `${label} ${year}: No recorded activity` : `${label} ${year}: ${dashboardNumber(d.emissions)} tCO₂e`}
                   aria-describedby={activePeriod === d.period ? tooltipId : undefined}
                   onMouseEnter={() => setActivePeriod(d.period)}
                   onFocus={() => setActivePeriod(d.period)}
@@ -202,14 +197,14 @@ export const EmissionsTrendChart: React.FC<EmissionsTrendChartProps> = ({
                   <circle
                     cx={cx}
                     cy={cy}
-                    r={activePeriod === d.period ? 6 : 4}
-                    fill="#FFFFFF"
+                    r={d.hasData===false ? 2 : activePeriod === d.period ? 6 : 4}
+                    fill={d.hasData===false ? "#CBD5E1" : "#FFFFFF"}
                     stroke="#2E7D32"
                     strokeWidth="2.5"
                     className="transition-[r]"
                   />
                   {/* Tooltip on hover */}
-                  <title>{`${label} ${year}: ${d.emissions.toLocaleString(undefined, { maximumFractionDigits: 11 })} tCO₂e`}</title>
+                  <title>{`${label} ${year}: ${dashboardNumber(d.emissions)} tCO₂e`}</title>
 
                   {/* X Axis Label */}
                   <text
@@ -238,7 +233,7 @@ export const EmissionsTrendChart: React.FC<EmissionsTrendChartProps> = ({
               }}
             >
               <p className="font-semibold">{activePoint.month}</p>
-              <p>{activePoint.emissions.toLocaleString(undefined, { maximumFractionDigits: 11 })} tCO₂e</p>
+              <p>{activePoint.hasData===false ? "No recorded activity" : `${dashboardNumber(activePoint.emissions)} tCO₂e`}</p>
             </div>
           )}
         </div>

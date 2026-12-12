@@ -1,3 +1,4 @@
+import { dashboardNumber } from "@/lib/dashboardNumbers";
 import Link from "next/link";
 import { AlertTriangle, Bell, CheckCircle2, ChevronRight } from "lucide-react";
 import type { AdminData } from "@/lib/api/admin";
@@ -29,7 +30,7 @@ export function CompanyEmissionsAlerts({ month, alerts }: { month: string; alert
                 <p className="text-sm font-semibold text-slate-900">{alert.name}</p>
                 <span className={`flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ${isExceeded ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}><AlertTriangle size={12} />{isExceeded ? "Limit reached or exceeded" : "Approaching limit"}</span>
               </div>
-              <div className="flex flex-wrap justify-between gap-2 text-xs mt-3 mb-2"><span className="text-slate-600">{alert.emissions} / {alert.limit} tCO₂e</span><strong className={isExceeded ? "text-red-800" : "text-amber-800"}>{alert.percent}% of limit</strong></div>
+              <div className="flex flex-wrap justify-between gap-2 text-xs mt-3 mb-2"><span className="text-slate-600">{dashboardNumber(alert.emissions)} / {dashboardNumber(alert.limit)} tCO₂e</span><strong className={isExceeded ? "text-red-800" : "text-amber-800"}>{alert.percent}% of limit</strong></div>
               <div role="meter" aria-label={`${alert.name} monthly emissions limit usage`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={width} aria-valuetext={`${alert.percent}% of the configured limit`} className="h-2 rounded-full bg-slate-200 overflow-hidden"><div className={`h-full rounded-full ${isExceeded ? "bg-red-500" : "bg-amber-500"}`} style={{ width: `${width}%` }} /></div>
               <Link href={`/emissions?companyId=${encodeURIComponent(alert.id)}&month=${month}`} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-green-800 hover:underline">View Emissions<ChevronRight size={13} /></Link>
             </div>;

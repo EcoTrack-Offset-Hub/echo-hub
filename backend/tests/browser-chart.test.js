@@ -92,6 +92,7 @@ async function run() {
     await page.getByPlaceholder('Enter your password').fill(password);
     await page.getByRole('button',{name:'Sign In',exact:true}).click();
     await page.waitForURL('**/dashboard');
+    if(process.env.ECOTRACK_CAPTURE_STATES_ONLY==='1'){await require('./capture-dynamic-states')({page,base:frontendBase,output,result});screenshots.push(...result.screenshots);result.id='DOCUMENTATION-STATES';result.status='PASS';result.detail='Actual dynamic UI captures and six final changed-route accessibility checks passed.';return;}
     const chart=page.getByRole('region',{name:'Emissions Trend',exact:true});
     await chart.waitFor({state:'visible'});
     result.assertions.push('Logged in through the real sign-in form and reached the company dashboard.');
@@ -173,7 +174,7 @@ async function run() {
     result.assertions.push('Offline login shows a reconnect message and releases its pending button without replacing the existing session.');
     assert.deepEqual(pageErrors, [], 'Network changes must not crash the browser page');
     await require('./browser-workflows')({page,context,base:frontendBase,apiBase,db,output,password,result});
-    result.status='PASS';result.detail='Chromium chart/network checks, selected company/admin writes, report export, API error recovery and 36 desktop/mobile axe scans passed. Keyboard checks passed; screen-reader sign-off and axe incomplete checks require human review. See workflows.json and trace.zip.';
+    result.status='PASS';result.detail='Chromium chart/network checks, selected company/admin writes, report export, API error recovery and desktop/tablet/mobile axe scans passed. Keyboard checks passed; screen-reader sign-off and axe incomplete checks require human review. See workflows.json and trace.zip.';
     console.log('[PASS] TC-05.4 Browser chart hover, 3M/6M/12M controls and keyboard tooltip interactions.');
   } catch(error) {
     result.detail=error.message;process.exitCode=1;console.error('[FAIL] TC-05.4 '+error.message);

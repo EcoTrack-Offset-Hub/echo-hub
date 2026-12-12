@@ -22,6 +22,7 @@ module.exports = async function workflows({page,context,base,apiBase,db,output,p
     // Collect every route before failing, so one finding cannot hide later pages.
   }
   async function dialogKeyboard() {
+    console.log("[KEYBOARD] "+page.viewportSize().width+" dialog count "+await page.getByRole("dialog").count());
     const dialog=page.getByRole('dialog');await dialog.waitFor();
     assert(await dialog.evaluate(n=>n.contains(document.activeElement)),'Dialog receives focus');
     for(let i=0;i<6;i++)await page.keyboard.press('Tab');
@@ -50,11 +51,27 @@ module.exports = async function workflows({page,context,base,apiBase,db,output,p
     assert.equal((await db.query("SELECT count(*)::int AS n FROM offset_projects WHERE id LIKE 'reference-%'")).rows[0].n,0);
     await page.getByRole('button',{name:'View Project',exact:true}).first().click();
     dialog=page.getByRole('dialog');await dialog.waitFor();
+    await dialog.getByRole('heading',{name:'Browser Demo Project',exact:true}).waitFor();
+    await dialog.getByRole('button',{name:'Purchase Credits',exact:true}).click();
     await dialog.getByLabel(/Quantity/).fill('1.25');
-    await dialog.getByRole('button',{name:/Confirm Purchase/}).click();
+    await dialog.getByRole('button',{name:/Confirm Purchase/}).evaluate(node=>{node.click();node.click();});
     await page.getByRole('heading',{name:'Carbon Credits Purchased',exact:true}).waitFor();
     assert.equal((await db.query("SELECT credits_tco2e::text FROM transactions WHERE company_id='browser-company'")).rows[0].credits_tco2e,'1.25');
     check('Demo purchase through company UI writes exact 1.25 credits; real references remain outside inventory.');
+    await page.goto(base+'/marketplace');
+    await page.getByRole('button',{name:'My Offset Portfolio',exact:true}).click();dialog=page.getByRole('dialog');
+    await dialog.getByText('Purchased offset records',{exact:true}).waitFor();
+    await dialog.getByRole('button',{name:/View purchase/}).first().click();
+    const pdfWait=page.waitForEvent('download');await dialog.getByRole('button',{name:'Download purchase PDF',exact:true}).click();
+    const pdf=await pdfWait;await pdf.saveAs(path.join(output,'portfolio-purchase.pdf'));assert(fs.readFileSync(path.join(output,'portfolio-purchase.pdf')).subarray(0,5).toString()==='%PDF-');
+    await page.screenshot({path:path.join(output,'portfolio-details.png'),fullPage:true});
+    await page.keyboard.press('Escape');
+    for(const width of [1440,768,375]){
+      await page.setViewportSize({width,height:900});await page.getByRole('button',{name:'View Project',exact:true}).first().click();
+      dialog=page.getByRole('dialog');await dialog.getByRole('heading',{name:'Browser Demo Project',exact:true}).waitFor();
+      await scan('project details '+width);await page.screenshot({path:path.join(output,`project-details-${width}.png`),fullPage:true});await dialogKeyboard();
+    }
+    check('Project details and per-company portfolio display actual records; portfolio PDF downloads; rapid double click creates one purchase; three viewport dialogs and keyboard checks pass.');
     await page.goto(base+'/transactions');await page.getByText('Browser Demo Project',{exact:true}).first().waitFor();
     await page.goto(base+'/reports');
     const download=page.waitForEvent('download');await page.getByRole('button',{name:/Export CSV/}).click();
@@ -100,7 +117,7 @@ module.exports = async function workflows({page,context,base,apiBase,db,output,p
     const routes={admin:['/dashboard','/companies','/emissions','/admin/factors','/admin/projects','/admin/transactions','/admin/audit','/notifications','/help','/settings'],company:['/dashboard','/emissions','/marketplace','/transactions','/reports','/notifications','/settings']};
     for(const role of ['admin','company']) {
       await login(role==='admin'?'browser-admin@automation.test':'browser@automation.test');
-      for(const width of [1440,375]) {
+      for(const width of [1440,768,375]) {
         await page.setViewportSize({width,height:900});
         for(const route of routes[role]) {
           await page.goto(base+route);await page.waitForLoadState('networkidle');

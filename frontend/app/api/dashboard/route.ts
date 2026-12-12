@@ -1,3 +1,4 @@
+import { apiOrigin } from '@/lib/api/base';
 import { NextResponse } from "next/server";
 
 export async function GET(request: Request) {
@@ -5,7 +6,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const period = searchParams.get("period") || "Current Period";
     const range = searchParams.get("range") || "6M";
-    const backendUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000";
+    const backendUrl = apiOrigin();
 
     // Proxy to authoritative backend API if available
     const authHeader = request.headers.get("authorization");

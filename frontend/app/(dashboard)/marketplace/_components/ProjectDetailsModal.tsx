@@ -52,7 +52,7 @@ export const ProjectDetailsModal: React.FC<ProjectDetailsModalProps> = ({
         <div className="p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-start gap-2.5 text-xs text-[#166534]">
           <Info className="w-4 h-4 text-[#2E7D32] flex-shrink-0 mt-0.5" />
           <span>
-            Purchases are recorded in the EcoTrack ledger. Certification evidence is reviewed by an administrator; external registry transfers and retirement require separate evidence.
+            Purchases are recorded in the EcoTrack ledger. Administrator review does not establish registry transfer or retirement.
           </span>
         </div>
 
@@ -114,7 +114,7 @@ export const ProjectDetailsModal: React.FC<ProjectDetailsModalProps> = ({
               Credit Vintage
             </span>
             <p className="text-base font-extrabold text-[#111827] mt-1">
-              {project.vintage || "2024"}
+              {project.vintage || "Not recorded"}
             </p>
           </div>
 
@@ -179,7 +179,7 @@ export const ProjectDetailsModal: React.FC<ProjectDetailsModalProps> = ({
           <div className="p-3 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] flex items-center gap-2 text-xs text-[#92400E]">
             <AlertCircle className="w-4 h-4 text-[#D97706] flex-shrink-0" />
             <span>
-              <strong>Admin Mode:</strong> View-only access. Admins cannot retire or purchase carbon credits.
+              <strong>Admin Mode:</strong> View-only access. Admins cannot purchase credits; retirement evidence is managed in Administration.
             </span>
           </div>
         )}

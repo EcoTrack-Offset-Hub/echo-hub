@@ -161,9 +161,28 @@ async function seedOffsetProjects() {
   }
 }
 
-// Fail fast if required schema is missing and apply idempotent table updates.
+// Managed databases are provisioned separately. Never replay migrations at startup.
+async function verifyReleaseSchema(db) {
+  const { rows } = await db.query(`
+    SELECT EXISTS (SELECT FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='emission_factor_versions'
+      AND column_name='applicability' AND data_type='jsonb' AND is_nullable='NO'
+      AND column_default='''{}''::jsonb') AS factors,
+    EXISTS (SELECT FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='transactions'
+      AND column_name='document_snapshot' AND data_type='jsonb' AND is_nullable='YES') AS receipts,
+    EXISTS (SELECT FROM pg_constraint WHERE conrelid=to_regclass('public.purchase_requests')
+      AND contype='p' AND pg_get_constraintdef(oid)='PRIMARY KEY (company_id, idempotency_key)') AS requests`);
+  if (!rows[0]?.factors || !rows[0]?.receipts || !rows[0]?.requests) {
+    throw new Error('Release schema mismatch. Review 012–014 with the database owner.');
+  }
+}
+
 async function initDb() {
   const db = await getDb();
+  const host = new URL(process.env.DATABASE_URL).hostname;
+  if (process.env.NODE_ENV === 'production' || process.env.RENDER === 'true' ||
+      !['localhost','127.0.0.1','[::1]'].includes(host)) return verifyReleaseSchema(db);
   const client = await pgPool.connect();
   try {
     await client.query('BEGIN');
@@ -244,7 +263,7 @@ async function initializeSchema(db) {
 async function getAllEmissions(filters = {}) {
   const db = await getDb();
   let queryText = `
-    SELECT 
+    SELECT
       id,
       company_id as "companyId",
       date,
@@ -266,6 +285,7 @@ async function getAllEmissions(filters = {}) {
       result_tonnes as "resultTonnes",
       methodology,
       reporting_period as "reportingPeriod",
+      reporting_month::text as "reportingMonth",
       created_at as "createdAt"
     FROM emissions
   `;
@@ -285,6 +305,11 @@ async function getAllEmissions(filters = {}) {
     params.push(filters.month + "-01");
     conditions.push(`reporting_month = $${params.length}::date`);
   }
+  if(filters.fromMonth && filters.toMonth && filters.fromMonth>filters.toMonth) throw new Error('Date bounds must be chronological.');
+  for (const [value,op] of [[filters.fromMonth,'>='],[filters.toMonth,'<=']]) {
+    if (value) { if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(value)) throw new Error('Date bounds must use YYYY-MM.'); params.push(value+'-01'); conditions.push(`reporting_month ${op} $${params.length}::date`); }
+  }
+  if (filters.facility && filters.facility !== 'All Locations') { params.push(filters.facility); conditions.push(`facility=$${params.length}`); }
   if (filters.scope && filters.scope !== "All Scopes") {
     params.push(filters.scope);
     conditions.push(`scope = $${params.length}`);
@@ -309,6 +334,7 @@ async function getAllEmissions(filters = {}) {
   const { rows } = await db.query(queryText, params);
   return rows.map((r) => ({
     ...r,
+    conversionFactorExact: r.conversionFactor, resultKgExact:r.resultKg, resultTonnesExact:r.resultTonnes,
     conversionFactor: r.conversionFactor ? Number(r.conversionFactor) : undefined,
     resultKg: r.resultKg ? Number(r.resultKg) : undefined,
     resultTonnes: r.resultTonnes ? Number(r.resultTonnes) : undefined,
@@ -338,7 +364,7 @@ async function insertEmissionRecord(record, calculation = null) {
     record.emissions,
     record.status || "Verified",
     record.facility || (calculation ? calculation.facility : null),
-    record.conversionFactor || (calculation ? calculation.conversionFactor : null),
+    calculation?.conversionFactorExact || record.conversionFactor || (calculation ? calculation.conversionFactor : null),
     record.inputUnit || (calculation ? calculation.unit : null),
     calculation ? calculation.input : null,
     calculation ? calculation.formula : null,
@@ -358,7 +384,7 @@ async function insertEmissionRecord(record, calculation = null) {
 async function getEmissionById(id) {
   const db = await getDb();
   const queryText = `
-    SELECT 
+    SELECT
       id,
       company_id as "companyId",
       date,
@@ -380,6 +406,7 @@ async function getEmissionById(id) {
       result_tonnes as "resultTonnes",
       methodology,
       reporting_period as "reportingPeriod",
+      reporting_month::text as "reportingMonth",
       created_at as "createdAt"
     FROM emissions
     WHERE id = $1
@@ -389,6 +416,7 @@ async function getEmissionById(id) {
   const r = rows[0];
   return {
     ...r,
+    conversionFactorExact: r.conversionFactor, resultKgExact:r.resultKg, resultTonnesExact:r.resultTonnes,
     conversionFactor: r.conversionFactor ? Number(r.conversionFactor) : undefined,
     resultKg: r.resultKg ? Number(r.resultKg) : undefined,
     resultTonnes: r.resultTonnes ? Number(r.resultTonnes) : undefined,
@@ -421,7 +449,7 @@ async function updateEmissionRecord(id, companyId, calculation) {
       reporting_period = $14,
       factor_version_id = $17, calculation_details = $18, status = 'Needs Review'
     WHERE id = $15 AND company_id = $16
-    RETURNING 
+    RETURNING
       id,
       company_id as "companyId",
       date,
@@ -443,6 +471,7 @@ async function updateEmissionRecord(id, companyId, calculation) {
       result_tonnes as "resultTonnes",
       methodology,
       reporting_period as "reportingPeriod",
+      reporting_month::text as "reportingMonth",
       created_at as "createdAt";
   `;
 
@@ -453,7 +482,7 @@ async function updateEmissionRecord(id, companyId, calculation) {
     quantity,
     emissions,
     calculation.facility,
-    calculation.conversionFactor,
+    calculation.conversionFactorExact || calculation.conversionFactor,
     calculation.unit,
     calculation.input,
     calculation.formula,
@@ -472,6 +501,7 @@ async function updateEmissionRecord(id, companyId, calculation) {
   const r = rows[0];
   return {
     ...r,
+    conversionFactorExact: r.conversionFactor, resultKgExact:r.resultKg, resultTonnesExact:r.resultTonnes,
     conversionFactor: r.conversionFactor ? Number(r.conversionFactor) : undefined,
     resultKg: r.resultKg ? Number(r.resultKg) : undefined,
     resultTonnes: r.resultTonnes ? Number(r.resultTonnes) : undefined,
@@ -827,7 +857,7 @@ async function getDashboardData(companyId, period = "Current Period", rangeFilte
       recordCount === 0
         ? "No activity data recorded for this period"
         : completeRecords === recordCount
-        ? "All activity records for this period are validated"
+        ? "All required fields are complete. Review status is tracked separately."
         : `${recordCount - completeRecords} of ${recordCount} records missing required data`,
     reasons: incompleteReasons,
   };
@@ -887,79 +917,27 @@ async function getDashboardData(companyId, period = "Current Period", rangeFilte
     };
   }
 
-  // 10. Emissions Trend (3M, 6M, 12M)
-  const rangeMonthsCount = rangeFilter === "3M" ? 3 : rangeFilter === "12M" ? 12 : 6;
-  const targetYear = range.year || new Date().getUTCFullYear();
-  const targetMonth = range.month || 12;
-
-  const trendMonths = [];
-  const monthNamesAbbr = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  for (let i = rangeMonthsCount - 1; i >= 0; i--) {
-    let m = targetMonth - i;
-    let y = targetYear;
-    while (m <= 0) {
-      m += 12;
-      y -= 1;
-    }
-    const key = `${y}-${String(m).padStart(2, "0")}`;
-    trendMonths.push({
-      key,
-      label: `${monthNamesAbbr[m - 1]} ${y}`,
-      shortMonth: monthNamesAbbr[m - 1],
-      year: y,
-    });
-  }
-
-  // Aggregate monthly emissions for this company from DB
-  const { rows: monthlyRows } = await db.query(
-    `SELECT to_char(reporting_month, 'YYYY-MM') AS month, COALESCE(SUM(result_tonnes), 0)::text AS total
-     FROM emissions
-     WHERE company_id = $1
-     GROUP BY to_char(reporting_month, 'YYYY-MM')
-     ORDER BY month ASC`,
-    [companyId]
-  );
-
-  const monthlyTotals = new Map();
-  let distinctMonthsCountWithData = 0;
-  for (const mr of monthlyRows) {
-    const val = Number(mr.total || 0);
-    monthlyTotals.set(mr.month, val);
-    if (val > 0) distinctMonthsCountWithData++;
-  }
-
-  const trendSeries = trendMonths.map((tm) => {
-    const val = monthlyTotals.get(tm.key) || 0;
-    return {
-      period: tm.key,
-      month: tm.label,
-      shortMonth: tm.shortMonth,
-      emissions: rounded(val),
-    };
+  // Shared authoritative reporting-month aggregation, including missing-month flags.
+  const trend = await require('../services/emissionsHistory').monthlyHistory(db, companyId, {
+    month: `${range.year || new Date().getUTCFullYear()}-${String(range.month || 12).padStart(2,'0')}`, range: ['3M','6M','12M'].includes(rangeFilter) ? rangeFilter : '6M'
   });
-
-  const trend = {
-    range: rangeFilter,
-    hasEnoughData: distinctMonthsCountWithData >= 2,
-    emptyMessage: "Add activity data for another reporting period to view an emissions trend.",
-    series: trendSeries,
-  };
+  const trendSeries = trend.series;
 
   // 11. Carbon Offsets Portfolio
   const { rows: txRows } = await db.query(
-    `SELECT 
+    `SELECT
       COALESCE(SUM(credits_tco2e), 0)::text AS "purchased",
-      (SELECT COALESCE(SUM(r.quantity),0) FROM credit_retirements r JOIN transactions t2 ON t2.id=r.transaction_id WHERE t2.company_id=$1)::text AS "retired",
+      (SELECT COALESCE(SUM(r.quantity),0) FROM credit_retirements r JOIN transactions t2 ON t2.id=r.transaction_id WHERE t2.company_id=$1 AND t2.status='Completed')::text AS "retired",
       COUNT(*)::int AS count
      FROM transactions
-     WHERE company_id = $1`,
+     WHERE company_id = $1 AND status = 'Completed'`,
     [companyId]
   );
   const txRow = txRows[0] || {};
   const creditsPurchased = Number(Number(txRow.purchased || 0).toFixed(3));
   const creditsRetired = Number(Number(txRow.retired || 0).toFixed(3));
   const grossEmissions = roundedCurrent;
-  const netEmissions = Math.max(0, rounded(grossEmissions - creditsRetired));
+  const netEmissions = grossEmissions; // No reporting-period allocation exists; never deduct lifetime credits repeatedly.
   const hasPurchases = (txRow.count || 0) > 0;
 
   const offsets = {
@@ -969,13 +947,13 @@ async function getDashboardData(companyId, period = "Current Period", rangeFilte
     netEmissions,
     hasPurchases,
     purchasedLabel: hasPurchases ? `${creditsPurchased.toLocaleString()} tCO₂e` : "0 tCO₂e",
-    purchasedSubtext: hasPurchases ? "Verified credits" : "No purchases yet",
+    purchasedSubtext: hasPurchases ? "Recorded purchases; inspect project evidence" : "No purchases yet",
     retiredLabel: hasPurchases ? `${creditsRetired.toLocaleString()} tCO₂e` : "0 tCO₂e",
-    retiredSubtext: hasPurchases ? "Permanent retirement" : "No retirements yet",
+    retiredSubtext: creditsRetired > 0 ? "Lifetime recorded evidence; independently verify" : "No recorded retirements",
     netLabel: `${netEmissions.toLocaleString()} tCO₂e`,
-    netSubtext: creditsRetired > 0 ? "Reconciled in ledger" : "Same as gross (no offsets)",
+    netSubtext: "Gross retained: no reporting-period credit allocation",
     footerNotice: hasPurchases
-      ? `${creditsRetired.toLocaleString()} tCO₂e retired across verified projects.`
+      ? `${creditsRetired.toLocaleString()} tCO₂e lifetime retirement evidence recorded. No registry settlement or period allocation is asserted.`
       : "No offset purchases yet. Explore verified carbon credits to neutralize your emissions.",
   };
 
@@ -1049,9 +1027,9 @@ async function seedUsers(users) {
 async function getAllCompanies() {
   const db = await getDb();
   const queryText = `
-    SELECT 
-      c.id, 
-      c.name, 
+    SELECT
+      c.id,
+      c.name,
       c.tenant_number AS "tenantNumber",
       c.monthly_emissions_limit AS "monthlyEmissionsLimit",
       COALESCE(c.status, 'Active') AS status,
@@ -1227,7 +1205,7 @@ async function setCompanyStatus({ companyId, status }) {
 async function getAllProjects(filters = {}) {
   const db = await getDb();
   let queryText = `
-    SELECT 
+    SELECT
       id,
       name,
       location,
@@ -1278,7 +1256,7 @@ async function getAllProjects(filters = {}) {
 
   // Summary aggregates computed dynamically from all projects
   const { rows: statRows } = await db.query(`
-    SELECT 
+    SELECT
       COUNT(*) FILTER (WHERE lifecycle_status='Active' AND certification_reviewed_at IS NOT NULL)::int AS "count",
       COALESCE(SUM(available_tco2e), 0)::text AS "totalAvailable",
       COALESCE(AVG(price_per_tonne), 0)::text AS "avgPrice"
@@ -1303,7 +1281,7 @@ async function getAllProjects(filters = {}) {
 async function getProjectById(id) {
   const db = await getDb();
   const queryText = `
-    SELECT 
+    SELECT
       id,
       name,
       location,
@@ -1335,18 +1313,29 @@ async function getProjectById(id) {
 }
 
 // Atomic credit purchase with row-level locking
-async function purchaseCredits({ companyId, projectId, quantityTCO2e }) {
+async function purchaseCredits({ companyId, projectId, quantityTCO2e, idempotencyKey }) {
   await getDb();
   const client = await pgPool.connect();
   try {
     await client.query("BEGIN");
 
+    const canonicalQuantity=creditQuantity(quantityTCO2e).toFixed(2);
+    if(idempotencyKey) {
+      if(typeof idempotencyKey!=='string' || !/^[A-Za-z0-9_.:-]{8,128}$/.test(idempotencyKey)) throw Object.assign(new Error('Use an idempotency key of 8–128 letters, numbers, dots, underscores, colons or hyphens.'),{status:400});
+      // Unique insertion waits for another in-flight request using this organization/key.
+      await client.query('INSERT INTO purchase_requests(company_id,idempotency_key,project_id,quantity) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',[companyId,idempotencyKey,projectId,canonicalQuantity]);
+      const {rows}=await client.query('SELECT * FROM purchase_requests WHERE company_id=$1 AND idempotency_key=$2 FOR UPDATE',[companyId,idempotencyKey]);
+      const previous=rows[0];
+      if(previous.project_id!==projectId || !decimal(previous.quantity).eq(canonicalQuantity)) throw Object.assign(new Error('This purchase key was already used with different project or quantity. Start a new purchase intention.'),{status:409});
+      if(previous.response) {await client.query('COMMIT');return previous.response;}
+    }
+
     // Row-level lock on project row to prevent race conditions & double-spend
     const projRes = await client.query(
-      `SELECT id, name, location, country, type, standard, description, tags, 
-              price_per_tonne AS "pricePerTonne", available_tco2e AS "availableTCO2e", 
+      `SELECT id, name, location, country, type, standard, description, tags,
+              price_per_tonne AS "pricePerTonne", available_tco2e AS "availableTCO2e",
               badge, image_url AS "imageUrl", vintage, registry_ref AS "registryRef", registry_url, certification_evidence, certification_reviewed_at
-       FROM offset_projects 
+       FROM offset_projects
        WHERE id = $1 FOR UPDATE`,
       [projectId]
     );
@@ -1359,7 +1348,7 @@ async function purchaseCredits({ companyId, projectId, quantityTCO2e }) {
     const lifecycle = await client.query("SELECT lifecycle_status FROM offset_projects WHERE id=$1", [projectId]);
     if (lifecycle.rows[0].lifecycle_status !== "Active") throw new Error("Project is not active.");
     if (!project.registry_url || !project.certification_evidence || !project.certification_reviewed_at) throw new Error("Project certification evidence is not active. Ask an administrator to review it.");
-    const available = Number(project.availableTCO2e);
+    const available = decimal(project.availableTCO2e);
     const requested = creditQuantity(quantityTCO2e);
     const qty = requested.toNumber();
 
@@ -1367,8 +1356,8 @@ async function purchaseCredits({ companyId, projectId, quantityTCO2e }) {
       throw new Error("Requested quantity must be a positive number.");
     }
 
-    if (qty > available) {
-      throw new Error(`Requested quantity (${qty.toLocaleString()} tCO2e) exceeds available inventory (${available.toLocaleString()} tCO2e).`);
+    if (requested.gt(available)) {
+      throw new Error(`Requested quantity (${qty.toLocaleString()} tCO2e) exceeds available inventory (${available.toFixed(2)} tCO2e).`);
     }
 
     const newAvailable = decimal(project.availableTCO2e).minus(requested).toFixed(2);
@@ -1389,12 +1378,14 @@ async function purchaseCredits({ companyId, projectId, quantityTCO2e }) {
     const certMonth = String(new Date().getMonth() + 1).padStart(2, "0");
     const certificateId = `ECO-CERT-${certYear}-${certMonth}-${randomSeq}`;
 
+    const purchaser=await client.query('SELECT name FROM companies WHERE id=$1',[companyId]);
+    const documentSnapshot=JSON.stringify({companyName:purchaser.rows[0]?.name || 'Unknown purchaser',projectName:project.name,projectType:project.type,standard:project.standard,registryRef:project.registryRef,registryUrl:project.registry_url,certificationEvidence:project.certification_evidence});
     const txnRes = await client.query(
       `INSERT INTO transactions (
         id, transaction_id, company_id, project_id, credits_tco2e, price_per_tonne,
-        subtotal, service_fee, total_amount, certificate_id, status
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-      RETURNING 
+        subtotal, service_fee, total_amount, certificate_id, status, document_snapshot
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb)
+      RETURNING
         id,
         transaction_id AS "transactionId",
         company_id AS "companyId",
@@ -1407,10 +1398,8 @@ async function purchaseCredits({ companyId, projectId, quantityTCO2e }) {
         certificate_id AS "certificateId",
         status,
         created_at AS "createdAt"`,
-      [txnInternalId, transactionId, companyId, projectId, qty, price, subtotal, serviceFee, totalAmount, certificateId, "Completed"]
+      [txnInternalId, transactionId, companyId, projectId, qty, price, subtotal, serviceFee, totalAmount, certificateId, "Completed", documentSnapshot]
     );
-
-    await client.query("COMMIT");
 
     const txnRow = txnRes.rows[0];
 
@@ -1428,7 +1417,7 @@ async function purchaseCredits({ companyId, projectId, quantityTCO2e }) {
       status: txnRow.status,
     };
 
-    return {
+    const response = {
       order,
       transaction: {
         ...txnRow,
@@ -1448,6 +1437,9 @@ async function purchaseCredits({ companyId, projectId, quantityTCO2e }) {
         tags: Array.isArray(project.tags) ? project.tags : [],
       },
     };
+    if(idempotencyKey) await client.query('UPDATE purchase_requests SET response=$3::jsonb WHERE company_id=$1 AND idempotency_key=$2',[companyId,idempotencyKey,JSON.stringify(response)]);
+    await client.query('COMMIT');
+    return response;
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;
@@ -1460,7 +1452,7 @@ async function purchaseCredits({ companyId, projectId, quantityTCO2e }) {
 async function getTransactions(companyId, filters = {}) {
   const db = await getDb();
   let queryText = `
-    SELECT 
+    SELECT
       t.id,
       t.transaction_id AS "transactionId",
       t.company_id AS "companyId",
@@ -1473,11 +1465,12 @@ async function getTransactions(companyId, filters = {}) {
       t.certificate_id AS "certificateId",
       t.status,
       t.created_at AS "createdAt",
-      p.name AS "projectName",
-      p.type AS "projectType",
-      p.standard AS "verificationStandard",
+      COALESCE(t.document_snapshot->>'projectName',p.name) AS "projectName",
+      COALESCE(t.document_snapshot->>'projectType',p.type) AS "projectType",
+      COALESCE(t.document_snapshot->>'standard',p.standard) AS "verificationStandard",
       p.image_url AS "projectImage",
-      p.registry_ref AS "registryRef"
+      COALESCE(t.document_snapshot->>'registryRef',p.registry_ref) AS "registryRef",
+      COALESCE(t.document_snapshot->>'registryUrl',p.registry_url) AS "registryUrl"
     FROM transactions t
     JOIN offset_projects p ON t.project_id = p.id
   `;
@@ -1496,14 +1489,14 @@ async function getTransactions(companyId, filters = {}) {
 
   if (filters.project && filters.project !== "All Projects") {
     params.push(filters.project);
-    conditions.push(`p.name = $${params.length}`);
+    conditions.push(`COALESCE(t.document_snapshot->>'projectName',p.name) = $${params.length}`);
   }
 
   if (filters.search && filters.search.trim()) {
     params.push(`%${filters.search.trim().toLowerCase()}%`);
     conditions.push(`(
-      LOWER(t.transaction_id) LIKE $${params.length} OR 
-      LOWER(p.name) LIKE $${params.length} OR 
+      LOWER(t.transaction_id) LIKE $${params.length} OR
+      LOWER(COALESCE(t.document_snapshot->>'projectName',p.name)) LIKE $${params.length} OR
       LOWER(t.certificate_id) LIKE $${params.length}
     )`);
   }
@@ -1539,11 +1532,7 @@ async function getTransactions(companyId, filters = {}) {
       status: r.status,
       certificateId: r.certificateId,
       verificationStandard: r.verificationStandard + (r.registryRef ? ` (${r.registryRef})` : ""),
-      registryUrl: r.verificationStandard?.includes("Verra")
-        ? `https://registry.verra.org/app/projectDetail/VCS/${r.registryRef ? r.registryRef.replace("VCS-", "") : "1842"}`
-        : r.verificationStandard?.includes("Gold")
-        ? `https://registry.goldstandard.org/projects/details/${r.registryRef ? r.registryRef.replace("GS-", "") : "4921"}`
-        : undefined,
+      registryUrl: r.registryUrl?.startsWith("https://") && !r.registryRef?.startsWith("DEMO-") ? r.registryUrl : undefined,
     };
   });
 }
@@ -1552,27 +1541,27 @@ async function getTransactions(companyId, filters = {}) {
 async function getCompanyPortfolio(companyId) {
   const db = await getDb();
   const queryText = `
-    SELECT 
+    SELECT
       (SELECT COALESCE(SUM(r.quantity),0) FROM credit_retirements r JOIN transactions t2 ON t2.id=r.transaction_id WHERE t2.company_id=$1)::text AS "totalCreditsRetired",
       COALESCE(SUM(t.credits_tco2e),0)::text AS "totalCreditsPurchased",
       COALESCE(SUM(t.total_amount), 0)::text AS "totalInvested",
       COUNT(t.id)::int AS "transactionCount",
       COUNT(DISTINCT t.project_id)::int AS "projectsSupportedCount"
     FROM transactions t
-    WHERE t.company_id = $1
+    WHERE t.company_id = $1 AND t.status='Completed'
   `;
   const { rows } = await db.query(queryText, [companyId]);
   const row = rows[0] || {};
 
   const breakdownText = `
-    SELECT 
-      p.type AS "projectType",
+    SELECT
+      COALESCE(t.document_snapshot->>'projectType',p.type) AS "projectType",
       COALESCE(SUM(t.credits_tco2e), 0)::text AS "credits",
       COALESCE(SUM(t.total_amount), 0)::text AS "amount"
     FROM transactions t
     JOIN offset_projects p ON t.project_id = p.id
-    WHERE t.company_id = $1
-    GROUP BY p.type
+    WHERE t.company_id = $1 AND t.status='Completed'
+    GROUP BY COALESCE(t.document_snapshot->>'projectType',p.type)
     ORDER BY SUM(t.credits_tco2e) DESC
   `;
   const { rows: breakdownRows } = await db.query(breakdownText, [companyId]);
@@ -1626,6 +1615,7 @@ async function deleteCompany(companyId) {
 module.exports = {
   getDb,
   initDb,
+  verifyReleaseSchema,
   getAllEmissions,
   insertEmissionRecord,
   getEmissionById,

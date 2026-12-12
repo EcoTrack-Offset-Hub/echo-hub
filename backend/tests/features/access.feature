@@ -1,4 +1,4 @@
-@FR-08
+@FR-108
 Feature: Company data and administrator boundaries
   Scenario Outline: Deny requests outside the signed-in company role
     Given a signed-in company user

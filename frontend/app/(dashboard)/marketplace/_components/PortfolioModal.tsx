@@ -1,6 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import {transactionsApi} from "@/lib/api/transactions";
+import {downloadPurchaseDocument} from "@/lib/api/purchaseDocument";
+import type {TransactionRecord} from "@/types";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { marketplaceApi, PortfolioData } from "@/lib/api/marketplace";
@@ -28,17 +31,19 @@ interface PortfolioContentProps {
 
 const PortfolioContent: React.FC<PortfolioContentProps> = ({ companyId, onClose }) => {
   const [data, setData] = useState<PortfolioData | null>(null);
+  const [items,setItems]=useState<TransactionRecord[]>([]);
+  const [selected,setSelected]=useState<TransactionRecord|null>(null);
+  const [retry,setRetry]=useState(0);
+  const [downloadError,setDownloadError]=useState<string|null>(null);
+  const [downloading,setDownloading]=useState<string|null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
 
-    marketplaceApi
-      .getPortfolio(companyId)
-      .then((res) => {
-        if (isMounted) setData(res);
-      })
+    Promise.all([marketplaceApi.getPortfolio(companyId),transactionsApi.getTransactions({companyId,status:'Completed'})])
+      .then(([res,records]) => { if (isMounted) {setData(res);setItems(records);setError(null);} })
       .catch((err: unknown) => {
         if (isMounted) {
           const msg = err instanceof Error ? err.message : "Unable to load company portfolio.";
@@ -52,21 +57,24 @@ const PortfolioContent: React.FC<PortfolioContentProps> = ({ companyId, onClose 
     return () => {
       isMounted = false;
     };
-  }, [companyId]);
+  }, [companyId,retry]);
 
   return (
     <div className="space-y-5">
+      <p className="text-xs text-amber-900">Recorded purchases and lifetime retirement evidence. Demo credits do not represent real transfers or certified compensation.</p>
+      {data && <p className="text-sm font-semibold text-green-800">Purchased: {data.totalCreditsPurchased.toLocaleString(undefined,{maximumFractionDigits:2})} tCO₂e</p>}
+      {downloadError && <p role="alert" className="text-sm text-red-700">{downloadError}</p>}
       {loading ? (
         <div className="py-16 flex flex-col items-center justify-center space-y-3 text-center">
           <Loader2 className="w-8 h-8 text-[#2E7D32] animate-spin" />
           <p className="text-xs font-medium text-[#5F6B61]">
-            Aggregating verified offset portfolio from database...
+            Loading recorded purchase portfolio...
           </p>
         </div>
       ) : error ? (
         <div className="p-4 rounded-xl bg-[#FEF2F2] border border-[#FEE2E2] flex items-center gap-3 text-xs text-[#991B1B]">
           <AlertCircle className="w-5 h-5 text-[#DC2626] flex-shrink-0" />
-          <span>{error}</span>
+          <span role="alert">{error} <button className="underline" onClick={()=>{setLoading(true);setRetry(n=>n+1);}}>Retry portfolio</button></span>
         </div>
       ) : !data || data.transactionCount === 0 ? (
         <div className="py-12 px-6 bg-[#F9FAFB] rounded-2xl border border-[#E5E7EB] text-center space-y-2">
@@ -85,7 +93,7 @@ const PortfolioContent: React.FC<PortfolioContentProps> = ({ companyId, onClose 
             <div className="p-3.5 rounded-xl bg-[#E8F5E9] border border-[#C8E6C9]">
               <span className="text-[11px] font-semibold text-[#1B5E20] flex items-center gap-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#2E7D32]" />
-                Total Retired
+                Recorded Retirements
               </span>
               <p className="text-lg font-black text-[#1B5E20] mt-1">
                 {data.totalCreditsRetired.toLocaleString()}
@@ -124,6 +132,10 @@ const PortfolioContent: React.FC<PortfolioContentProps> = ({ companyId, onClose 
             </div>
           </div>
 
+          <div className="rounded-xl border bg-white p-4 space-y-3"><h4 className="text-sm font-semibold">Purchased offset records</h4>
+            {items.map(item=><div key={item.id} className="border-b pb-3 text-xs space-y-1"><p className="font-semibold">{item.project} — {item.creditsTCO2e} tCO₂e</p><p>{item.transactionId}</p><button className="text-green-800 underline" onClick={()=>setSelected(item)}>View purchase {item.transactionId}</button></div>)}
+            {selected && <div className="rounded-lg border bg-green-50 p-3 text-xs space-y-2"><p className="font-semibold">{selected.project}</p><p>Transaction: {selected.transactionId}</p><p>Quantity: {selected.creditsTCO2e} tCO₂e; USD {selected.totalAmount.toFixed(2)}; {selected.status}</p><p>Purchase date: {selected.date}</p><p>Internal receipt: {selected.certificateId}</p><button disabled={!!downloading} className="text-green-800 underline" onClick={async()=>{setDownloading(selected.id);setDownloadError(null);try{await downloadPurchaseDocument(selected.id);}catch(e){setDownloadError(e instanceof Error?e.message:'Download failed.');}finally{setDownloading(null);}}}>{downloading?'Generating PDF...':'Download purchase PDF'}</button></div>}
+          </div>
           {/* Project Category Breakdown */}
           <div className="p-4 rounded-xl bg-white border border-[#E2E8E3] space-y-3">
             <h4 className="text-xs font-bold text-[#374151] uppercase tracking-wider flex items-center gap-1.5">

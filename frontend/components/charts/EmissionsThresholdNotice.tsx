@@ -1,3 +1,4 @@
+import { dashboardNumber } from "@/lib/dashboardNumbers";
 import type { CompanyDashboardData } from "@/lib/api/dashboard";
 
 export function EmissionsThresholdNotice({ threshold, total, period }: {
@@ -7,7 +8,7 @@ export function EmissionsThresholdNotice({ threshold, total, period }: {
 }) {
   if (!threshold) return null;
   const { status, limitTonnes, usedPercent } = threshold;
-  const format = (value: number | string) => Number(value).toLocaleString(undefined, { maximumFractionDigits: 11 });
+  const format = (value: number | string) => dashboardNumber(value);
   const comparable = status === "normal" || status === "warning" || status === "exceeded";
   const percent = Math.max(0, Number(usedPercent) || 0);
   const limit = Number(limitTonnes) || 0;

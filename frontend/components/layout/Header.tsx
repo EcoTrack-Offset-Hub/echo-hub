@@ -21,8 +21,7 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle, onOpenMobileMen
     if (!id) return "Admin Dashboard";
     const match = companies.find((c) => c.id === id);
     if (match) return match.name;
-    if (id === "company-a") return "Company A";
-    if (id === "company-b") return "Company B";
+
     return id;
   };
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Decimal from "decimal.js";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { MarketplaceProject, PurchaseOrder } from "@/types";
@@ -21,6 +21,7 @@ export const PurchaseModal: React.FC<PurchaseModalProps> = ({
   project,
   onPurchaseSuccess,
 }) => {
+  const submitting=useRef(false);
   const [quantity, setQuantity] = useState<number>(50);
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -42,6 +43,7 @@ export const PurchaseModal: React.FC<PurchaseModalProps> = ({
   };
 
   const handleConfirmPurchase = async () => {
+    if(submitting.current)return;
     setErrorMessage(null);
     if (!Number.isFinite(quantity) || quantity <= 0 || new Decimal(quantity).decimalPlaces() > 2) { setErrorMessage("Enter a positive quantity with at most 2 decimal places."); return; }
     if (quantity > project.availableTCO2e) {
@@ -51,6 +53,7 @@ export const PurchaseModal: React.FC<PurchaseModalProps> = ({
       return;
     }
 
+    submitting.current=true;
     setIsProcessing(true);
     try {
       const order = await marketplaceApi.purchaseCredits(project.id, quantity);
@@ -59,6 +62,7 @@ export const PurchaseModal: React.FC<PurchaseModalProps> = ({
       const msg = err instanceof Error ? err.message : "Inventory validation failed on server.";
       setErrorMessage(msg);
     } finally {
+      submitting.current=false;
       setIsProcessing(false);
     }
   };
@@ -156,7 +160,7 @@ export const PurchaseModal: React.FC<PurchaseModalProps> = ({
         {/* Audit note */}
         <div className="p-2.5 rounded-lg bg-[#E8F5E9] border border-[#C8E6C9] flex items-center gap-2 text-[11px] text-[#166534]">
           <ShieldCheck className="w-4 h-4 text-[#2E7D32] flex-shrink-0" />
-          <span>Purchases are recorded in the ledger. Retirement requires separate registry evidence.</span>
+          <span>Simulated purchase only. No real credits are transferred or retired.</span>
         </div>
 
         {/* Actions */}

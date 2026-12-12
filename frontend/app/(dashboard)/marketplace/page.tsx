@@ -1,12 +1,16 @@
 "use client";
 import dynamic from "next/dynamic";
 
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { useAuthSession } from "@/lib/auth/AuthSessionProvider";
+import { Modal } from "@/components/ui/Modal";
 import Link from "next/link";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/Button";
 import { ProjectCard } from "./_components/ProjectCard";
 import { SourceReferences } from '@/components/SourceReferences';
+const ProjectDetailsModal = dynamic(()=>import("./_components/ProjectDetailsModal").then(m=>m.ProjectDetailsModal));
+const PortfolioModal = dynamic(()=>import("./_components/PortfolioModal").then(m=>m.PortfolioModal));
 const PurchaseModal = dynamic(() => import("./_components/PurchaseModal").then(module => module.PurchaseModal));
 const PurchaseSuccessModal = dynamic(() => import("./_components/PurchaseSuccessModal").then(module => module.PurchaseSuccessModal));
 import { marketplaceApi } from "@/lib/api/marketplace";
@@ -30,6 +34,15 @@ import {
 } from "lucide-react";
 
 export default function MarketplacePage() {
+  const {user,selectedCompanyId}=useAuthSession();
+  const detailsRequest=useRef(0);
+  const [details,setDetails]=useState<MarketplaceProject|null>(null);
+  const [detailsId,setDetailsId]=useState<string|null>(null);
+  const [detailsError,setDetailsError]=useState<string|null>(null);
+  const [portfolioOpen,setPortfolioOpen]=useState(false);
+  const closeDetails=()=>{detailsRequest.current++;setDetailsId(null);setDetails(null);};
+  const openDetails=async(project:MarketplaceProject)=>{const request=++detailsRequest.current;setDetailsId(project.id);setDetails(null);setDetailsError(null);try{const current=await marketplaceApi.getProject(project.id);if(request===detailsRequest.current)setDetails(current);}catch(e){if(request===detailsRequest.current)setDetailsError(e instanceof Error?e.message:'Unable to load project details.');}};
+
   const [projects, setProjects] = useState<MarketplaceProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +68,7 @@ export default function MarketplacePage() {
       });
       setProjects(data || []);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Unable to load verified offset projects.";
+      const msg = err instanceof Error ? err.message : "Unable to load offset projects.";
       setError(msg);
     } finally {
       setLoading(false);
@@ -125,7 +138,7 @@ export default function MarketplacePage() {
               Offset Marketplace
             </h2>
             <p className="text-sm text-[#5F6B61] mt-0.5">
-              Explore demonstration offsets and inspect real registry references.
+              Explore demo inventory and review project references.
             </p>
           </div>
 
@@ -133,7 +146,8 @@ export default function MarketplacePage() {
             variant="outline"
             size="md"
             leftIcon={<Briefcase className="w-4 h-4 text-[#2E7D32]" />}
-            onClick={() => alert(`Portfolio view: ${totalAvailableCredits.toLocaleString()} tCO₂e currently in active project catalog.`)}
+            onClick={()=>setPortfolioOpen(true)}
+            disabled={user.role==="ADMIN" && !selectedCompanyId}
             className="shadow-xs"
           >
             My Offset Portfolio
@@ -168,14 +182,14 @@ export default function MarketplacePage() {
               <Leaf className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-xs text-[#5F6B61] font-medium">Available Registry Inventory</p>
+              <p className="text-xs text-[#5F6B61] font-medium">Available Demo Inventory</p>
               <div className="flex items-baseline gap-1.5 mt-0.5">
                 <span className="text-2xl font-extrabold text-[#111827]">
                   {totalAvailableCredits > 0 ? totalAvailableCredits.toLocaleString() : "0"}
                 </span>
                 <span className="text-xs font-semibold text-[#5F6B61]">tCO₂e</span>
               </div>
-              <p className="text-[10px] text-[#5F6B61] mt-0.5">Across verified project pools</p>
+              <p className="text-[10px] text-[#5F6B61] mt-0.5">Across demonstration project pools</p>
             </div>
           </div>
 
@@ -185,14 +199,14 @@ export default function MarketplacePage() {
               <ShieldCheck className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-xs text-[#5F6B61] font-medium">Active Verified Projects</p>
+              <p className="text-xs text-[#5F6B61] font-medium">Active Reviewed Projects</p>
               <div className="flex items-baseline gap-1.5 mt-0.5">
                 <span className="text-2xl font-extrabold text-[#111827]">
                   {verifiedProjectsCount}
                 </span>
                 <span className="text-xs font-semibold text-[#5F6B61]">projects</span>
               </div>
-              <p className="text-[10px] text-[#2E7D32] font-semibold mt-0.5">Verra & Gold Standard certified</p>
+              <p className="text-[10px] text-[#2E7D32] font-semibold mt-0.5">Administrator review is not registry certification</p>
             </div>
           </div>
 
@@ -277,7 +291,7 @@ export default function MarketplacePage() {
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center space-y-3 text-center">
             <Loader2 className="w-8 h-8 text-[#2E7D32] animate-spin" />
-            <p className="text-xs font-medium text-[#5F6B61]">Loading verified carbon projects...</p>
+            <p className="text-xs font-medium text-[#5F6B61]">Loading project records...</p>
           </div>
         ) : error ? (
           <div className="py-16 px-6 bg-white rounded-2xl border border-[#E2E8E3] text-center space-y-3">
@@ -314,13 +328,16 @@ export default function MarketplacePage() {
                 priority={index === 0}
                 key={proj.id}
                 project={proj}
-                onPurchase={handleOpenPurchase}
+                onSelectProject={openDetails}
               />
             ))}
           </div>
         )}
       </main>
 
+      {detailsId && !details && <Modal isOpen onClose={closeDetails} title="Project details"><div>{detailsError ? <p role="alert">{detailsError} <button className="underline" onClick={()=>void openDetails({id:detailsId} as MarketplaceProject)}>Retry</button></p> : <p role="status">Loading current project details...</p>}</div></Modal>}
+      {details && detailsId && <ProjectDetailsModal isOpen project={details} onClose={closeDetails} onPurchaseClick={handleOpenPurchase} isAdmin={user.role==='ADMIN'} />}
+      {portfolioOpen && <PortfolioModal isOpen companyId={user.role==='ADMIN'?selectedCompanyId:undefined} onClose={()=>setPortfolioOpen(false)} />}
       {/* Purchase Modal (Inventory Checked on Backend) */}
       {isPurchaseModalOpen && (<PurchaseModal
         isOpen={isPurchaseModalOpen}

@@ -72,6 +72,9 @@ export interface EmissionRecord {
   inputUnit?: string;
   isNew?: boolean;
   companyId?: string;
+  resultKgExact?:string;
+  resultTonnesExact?:string;
+  reportingMonth?:string;
   rawInput?: string;
   revision?: string;
   reviewComment?: string;
@@ -88,7 +91,7 @@ export interface EmissionRecord {
 export interface EmissionCalculationInput {
   category: EmissionCategory;
   scope: ScopeType;
-  consumption: number;
+  consumption: string | number;
   unit: string;
   reportingPeriod: string;
   facility: string;
@@ -99,6 +102,9 @@ export interface EmissionCalculationInput {
 export interface CalculationResult {
   resultTonnesExact?: string;
   resultKgExact?: string;
+  conversionFactorExact?: string;
+  factorMetadata?: { activityCategory:string; activityType:string; geography:string; reportingYear:string | null; sourceOrganization:string; publication:string | null; sourceUrl:string | null; verificationStatus:string; reviewNeeds:string };
+  roundingPolicy?: string;
   factorUnit?: string;
   source?: string;
   assumptions?: string;
@@ -130,6 +136,7 @@ export type ProjectCategory =
 
 // Marketplace and transaction models currently support the prototype UI.
 export interface MarketplaceProject {
+  vintage?:string;
   registryUrl?: string;
   registryRef?: string;
   certificationEvidence?: string;
