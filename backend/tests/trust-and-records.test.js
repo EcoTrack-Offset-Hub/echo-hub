@@ -16,7 +16,7 @@ async function run() {
   assert.throws(() => creditQuantity('0.001'));
   assert.throws(() => creditQuantity('-1'));
   const db = new PGlite();
-  for (const file of ['001_auth_company_emissions.sql', '002_marketplace_and_transactions.sql', '003_company_status.sql', '004_admin_dashboard.sql', '006_trustworthy_calculations.sql', '007_company_emissions_threshold.sql', '008_admin_operations.sql'])
+  for (const file of ['001_auth_company_emissions.sql', '002_marketplace_and_transactions.sql', '003_company_status.sql', '004_admin_dashboard.sql', '006_trustworthy_calculations.sql', '007_company_emissions_threshold.sql', '008_admin_operations.sql', '014_purchase_document_snapshot.sql'])
     await db.exec(fs.readFileSync(path.join(__dirname, '../migrations', file), 'utf8'));
   process.env.DATABASE_URL = 'postgresql://isolated-test-only';
   require('pg').Pool = class {

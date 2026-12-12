@@ -15,7 +15,8 @@ const AddEmissionModal = dynamic(() => import("./_components/AddEmissionModal").
 const CalculationDetailsModal = dynamic(() => import("./_components/CalculationDetailsModal").then(module => module.CalculationDetailsModal));
 const SaveSuccessModal = dynamic(() => import("./_components/SaveSuccessModal").then(module => module.SaveSuccessModal));
 import { EmissionTable } from "./_components/EmissionTable";
-import { emissionsApi } from "@/lib/api/emissions";
+import { EmissionsTrendChart } from "@/components/charts/EmissionsTrendChart";
+import { emissionsApi, type EmissionsHistory } from "@/lib/api/emissions";
 import { CalculationResult, EmissionCalculationInput, EmissionRecord } from "@/types";
 import { useAuthSession } from "@/lib/auth/AuthSessionProvider";
 import { clientCache } from "@/lib/cache/clientCache";
@@ -48,7 +49,28 @@ export default function EmissionsPage() {
   const [linkedFilters,setLinkedFilters]=useState<{companyId?:string;month?:string;quality?:string;record?:string;all?:string}>({});
   useEffect(()=>{const timer=setTimeout(()=>{const q=new URLSearchParams(window.location.search);if(user.role === 'ADMIN' && q.get('review') === '1' && q.get('record')) setReviewRecordId(q.get('record'));setLinkedFilters(Object.fromEntries(['companyId','month','quality','record','all'].filter(k=>q.has(k)).map(k=>[k,q.get(k)!])));},0);return()=>clearTimeout(timer);},[user.role]);
   const effectiveCompanyId = user.role === "ADMIN" ? linkedFilters.all === "1" || linkedFilters.record ? "" : linkedFilters.companyId || selectedCompanyId : user.companyId || selectedCompanyId;
-  const cacheKey = `emissions:${effectiveCompanyId}:${selectedScope}:${selectedCategory}:${JSON.stringify(linkedFilters)}`;
+  const [history,setHistory]=useState<EmissionsHistory|null>(null);
+  const [historyError,setHistoryError]=useState<string|null>(null);
+  const [historyRetry,setHistoryRetry]=useState(0);
+  const [historyLoading,setHistoryLoading]=useState(true);
+  const months=dateRange==='Last 3 months' ? 3 : dateRange==='Last 6 months' ? 6 : 12;
+  const anchor=linkedFilters.month || new Date().toISOString().slice(0,7);
+  const first=new Date(anchor+'-01T00:00:00Z');first.setUTCMonth(first.getUTCMonth()-months+1);
+  const fromMonth=linkedFilters.month || (dateRange==='Year to Date' ? anchor.slice(0,4)+'-01' : first.toISOString().slice(0,7));
+  const toMonth=anchor;
+  useEffect(()=>{
+    const controller=new AbortController();
+    const timer=setTimeout(()=>{
+      setHistoryLoading(true);setHistoryError(null);
+      const filters:Record<string,string>={month:anchor,range:`${months}M`,fromMonth,toMonth,scope:selectedScope,category:selectedCategory,facility:selectedLocation};
+      if(effectiveCompanyId)filters.companyId=effectiveCompanyId;
+      if(linkedFilters.quality)filters.quality=linkedFilters.quality;
+      if(linkedFilters.record)filters.record=linkedFilters.record;
+      emissionsApi.getHistory(filters,controller.signal).then(setHistory).catch(e=>{if(!controller.signal.aborted){setHistory(null);setHistoryError(e.message);}}).finally(()=>{if(!controller.signal.aborted)setHistoryLoading(false);});
+    },0);
+    return()=>{clearTimeout(timer);controller.abort();};
+  },[anchor,months,fromMonth,toMonth,selectedScope,selectedCategory,selectedLocation,effectiveCompanyId,linkedFilters.quality,linkedFilters.record,historyRetry]);
+  const cacheKey = `emissions:${effectiveCompanyId}:${selectedScope}:${selectedCategory}:${JSON.stringify(linkedFilters)}:${fromMonth}:${toMonth}`;
 
   const [records, setRecords] = useState<EmissionRecord[]>(() => {
     return clientCache.get<EmissionRecord[]>(cacheKey) ?? [];
@@ -77,6 +99,7 @@ export default function EmissionsPage() {
   const loadData = useCallback(async () => {
     try {
       const response = await emissionsApi.getEmissions({
+        fromMonth,toMonth,
         scope: selectedScope,
         category: selectedCategory,
         ...linkedFilters,
@@ -94,14 +117,15 @@ export default function EmissionsPage() {
     } finally {
       setLoading(false);
     }
-  }, [cacheKey, selectedScope, selectedCategory, selectedCompanyId, user.role, linkedFilters]);
+  }, [cacheKey, selectedScope, selectedCategory, selectedCompanyId, user.role, linkedFilters,fromMonth,toMonth]);
 
   useEffect(() => {
     let ignore = false;
     async function execute() {
       try {
         const response = await emissionsApi.getEmissions({
-          scope: selectedScope,
+          fromMonth,toMonth,
+        scope: selectedScope,
           category: selectedCategory,
           ...linkedFilters,
         companyId: user.role === "ADMIN" ? linkedFilters.all==='1' || linkedFilters.record ? undefined : linkedFilters.companyId || selectedCompanyId : undefined,
@@ -127,7 +151,7 @@ export default function EmissionsPage() {
     return () => {
       ignore = true;
     };
-  }, [cacheKey, selectedScope, selectedCategory, selectedCompanyId, user.role, linkedFilters]);
+  }, [cacheKey, selectedScope, selectedCategory, selectedCompanyId, user.role, linkedFilters,fromMonth,toMonth]);
 
   const handleResetFilters = () => {
     setLinkedFilters(user.role === "ADMIN" ? { all: "1" } : {});
@@ -404,9 +428,9 @@ export default function EmissionsPage() {
                 className="w-full min-w-0 bg-transparent font-medium text-[#111827] outline-hidden cursor-pointer"
               >
                 <option>Last 12 months</option>
-                <option>Year to Date (2026)</option>
-                <option>Q2 2026</option>
-                <option>Q1 2026</option>
+                <option>Last 6 months</option>
+                <option>Last 3 months</option>
+                <option>Year to Date</option>
               </select>
             </div>
 
@@ -549,81 +573,8 @@ export default function EmissionsPage() {
 
         {/* Charts Row: Emissions Over Time (7 cols) + Emissions by Scope (5 cols) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Emissions Over Time Multi-line Chart (7 cols) */}
-          <div className="lg:col-span-7 bg-white p-5 rounded-2xl border border-[#E2E8E3] shadow-xs flex flex-col justify-between">
-            <div className="flex items-center justify-between pb-3 border-b border-[#F3F4F6]">
-              <div>
-                <h3 className="text-sm font-bold text-[#111827]">Emissions Over Time</h3>
-                <p className="text-xs text-[#5F6B61]">Monthly emissions by scope</p>
-              </div>
-
-              <div className="flex items-center gap-3 text-[11px] font-medium">
-                <span className="flex items-center gap-1 text-[#15803D]">
-                  <span className="w-2 h-2 rounded-full bg-[#16A34A]" /> Scope 1
-                </span>
-                <span className="flex items-center gap-1 text-[#0369A1]">
-                  <span className="w-2 h-2 rounded-full bg-[#0284C7]" /> Scope 2
-                </span>
-                <span className="flex items-center gap-1 text-[#047857]">
-                  <span className="w-2 h-2 rounded-full bg-[#10B981]" /> Scope 3
-                </span>
-              </div>
-            </div>
-
-            {/* Multi-series SVG Graph */}
-            <div className="pt-4 overflow-hidden">
-              <svg viewBox="0 0 450 180" className="w-full h-auto" role="img" aria-label="Monthly emissions trend graph">
-                {[0, 45, 90, 135].map((y) => (
-                  <line
-                    key={y}
-                    x1="25"
-                    y1={y + 10}
-                    x2="440"
-                    y2={y + 10}
-                    stroke="#F3F4F6"
-                    strokeWidth="1"
-                  />
-                ))}
-
-                <polyline
-                  fill="none"
-                  stroke="#16A34A"
-                  strokeWidth="2.5"
-                  points="30,85 70,82 110,80 150,95 190,92 230,100 270,105 310,110 350,115 390,120 430,125"
-                />
-
-                <polyline
-                  fill="none"
-                  stroke="#0284C7"
-                  strokeWidth="2.5"
-                  strokeDasharray="4 2"
-                  points="30,45 70,48 110,42 150,55 190,58 230,65 270,70 310,75 350,80 390,85 430,90"
-                />
-
-                <polyline
-                  fill="none"
-                  stroke="#10B981"
-                  strokeWidth="2.5"
-                  strokeDasharray="2 2"
-                  points="30,25 70,30 110,22 150,38 190,40 230,48 270,52 310,56 350,60 390,64 430,68"
-                />
-
-                {["Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"].map(
-                  (m, i) => (
-                    <text
-                      key={m}
-                      x={30 + i * 36.3}
-                      y="165"
-                      textAnchor="middle"
-                      fontSize="9"
-                      fill="#9CA3AF"
-                    >
-                      {m}
-                    </text>
-                  )
-                )}
-              </svg>
-            </div>
+          <div className="lg:col-span-7">
+            {historyLoading ? <p role="status" className="bg-white rounded-2xl border p-5">Loading reporting-month history...</p> : historyError ? <div role="alert" className="bg-white rounded-2xl border p-5">{historyError} <button className="underline text-green-800" onClick={()=>setHistoryRetry(n=>n+1)}>Retry history</button></div> : <EmissionsTrendChart data={history?.series || []} range={`${months}M` as "3M"|"6M"|"12M"} onRangeChange={value=>setDateRange(`Last ${value.slice(0,-1)} months`)} hasEnoughData={history?.hasEnoughData || false} emptyMessage={history?.emptyMessage} />}
           </div>
 
           {/* Emissions by Scope Donut (5 cols) — Dynamically derived */}

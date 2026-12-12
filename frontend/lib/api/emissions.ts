@@ -22,12 +22,17 @@ export interface EmissionCreateResult {
   totalRecords: number;
 }
 
+export interface EmissionsHistory { range:string; series:{ period:string; month:string; shortMonth:string; emissions:number; emissionsExact:string; hasData:boolean; recordCount:number }[]; hasEnoughData:boolean; emptyMessage:string }
 export const emissionsApi = {
+  async getHistory(filters:Record<string,string>, signal?:AbortSignal):Promise<EmissionsHistory> { return apiClient(`/api/emissions/history?${new URLSearchParams(filters)}`,{signal}); },
   /**
    * GET /api/emissions
    * Retrieves emissions records and summary KPIs
    */
   async getEmissions(filters?: {
+    fromMonth?:string;
+    toMonth?:string;
+    facility?:string;
     record?: string;
     month?: string;
     quality?: string;
@@ -37,6 +42,7 @@ export const emissionsApi = {
     companyId?: string;
   }): Promise<EmissionsResponseData> {
     const params = new URLSearchParams();
+    for (const key of ["fromMonth","toMonth","facility"] as const) if(filters?.[key]) params.set(key,filters[key]);
     if(filters?.record)params.set("record",filters.record);
     if(filters?.month)params.set("month",filters.month);
     if(filters?.quality)params.set("quality",filters.quality);

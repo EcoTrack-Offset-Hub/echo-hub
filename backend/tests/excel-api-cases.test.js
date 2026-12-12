@@ -74,7 +74,7 @@ async function run() {
     const base='http://localhost:'+server.address().port;
     const tokens={};
     async function request(url,token,body,method=body?'POST':'GET') {
-      const r=await fetch(base+url,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(15000)});
+      const r=await fetch(base+url,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body && (body.projectId && body.quantityTCO2e!==undefined) ? {idempotencyKey:require("crypto").randomUUID(),...body} : body)}:{}),signal:AbortSignal.timeout(15000)});
       return {status:r.status,body:await r.json()};
     }
     const input={category:'Purchased Electricity',consumption:'1000',unit:'kWh',facility:'HQ',reportingPeriod:'2026-08'};

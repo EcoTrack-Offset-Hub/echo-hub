@@ -1,4 +1,4 @@
-@FR-01 @FR-02 @FR-03
+@FR-101 @FR-102 @FR-103
 Feature: Transparent recorded emissions
   Scenario Outline: Equivalent supported units produce the same saved result
     Given an active illustrative electricity factor of "0.42"

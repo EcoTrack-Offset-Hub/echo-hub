@@ -39,7 +39,7 @@ export const PurchaseSuccessModal: React.FC<PurchaseSuccessModalProps> = ({
             Carbon Credits Purchased
           </h3>
           <p className="text-xs text-[#5F6B61]">
-            Your purchase has been recorded. Registry retirement requires separate evidence.
+            Demo purchase recorded. No registry transfer or retirement occurred.
           </p>
         </div>
 

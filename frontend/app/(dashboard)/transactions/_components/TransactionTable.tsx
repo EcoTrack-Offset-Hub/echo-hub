@@ -3,7 +3,7 @@
 import React from "react";
 import { TransactionRecord } from "@/types";
 import { Badge } from "@/components/ui/Badge";
-import { MoreVertical, Loader2, AlertCircle, Inbox, RefreshCw } from "lucide-react";
+import { Loader2, AlertCircle, Inbox, RefreshCw } from "lucide-react";
 
 interface TransactionTableProps {
   transactions: TransactionRecord[];
@@ -38,7 +38,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
       <div className="px-5 py-4 flex items-center justify-between border-b border-[#F3F4F6]">
         <div>
           <h3 className="text-sm font-bold text-[#111827]">Recent Transactions</h3>
-          <p className="text-xs text-[#5F6B61]">Logged carbon credit purchases and retirements</p>
+          <p className="text-xs text-[#5F6B61]">Internal purchase records. No registry settlement.</p>
         </div>
 
         <span className="text-xs text-[#6B7280]">
@@ -105,13 +105,13 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                     <div className="flex items-center gap-2.5">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={txn.projectImage}
+                        src={txn.projectImage || "/project-placeholder.svg"}
                         alt={txn.project}
                         className="w-7 h-7 rounded-lg object-cover flex-shrink-0"
                         onError={(event) => {
                           event.currentTarget.onerror = null;
                           event.currentTarget.src =
-                            "https://images.unsplash.com/photo-1497440001374-f26997328c1b?w=200&auto=format&fit=crop&q=80";
+                            "/project-placeholder.svg";
                         }}
                       />
                       <span className="truncate">{txn.project}</span>
@@ -139,12 +139,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                       >
                         View
                       </button>
-                      <button
-                        aria-label="More options"
-                        className="p-1 rounded-md text-[#6B7280] hover:text-[#111827] hover:bg-[#F3F4F6] cursor-pointer"
-                      >
-                        <MoreVertical className="w-3.5 h-3.5" />
-                      </button>
+
                     </div>
                   </td>
                 </tr>

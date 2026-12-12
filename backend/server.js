@@ -47,19 +47,23 @@ const { hashPassword, verifyPassword, signToken, requireAuth, requireAdmin } = r
 const app = express();
 const PORT = Number(process.env.PORT || 4000);
 
-// Permit local development plus the deployed frontend configured by the host.
-// FRONTEND_URL may contain one URL or a comma-separated allowlist.
-const allowedOrigins = new Set(
-  (process.env.FRONTEND_URL || "")
-    .split(",")
-    .map((origin) => origin.trim().replace(/\/$/, ""))
-    .filter(Boolean)
-);
+const production = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
+function normalizeOrigin(value) {
+  if (!/^https?:\/\/[^/?#@\s\\]+\/?$/i.test(value)) return null;
+  try {
+    const url = new URL(value);
+    if (production && url.protocol !== 'https:') return null;
+    return url.origin;
+  } catch { return null; }
+}
+const allowedOrigins = new Set((process.env.FRONTEND_URL || '').split(',')
+  .map(value => normalizeOrigin(value.trim())).filter(Boolean));
 
 function isAllowedOrigin(origin) {
-  if (!origin) return true; // Requests such as Render health checks have no Origin header.
-  const normalizedOrigin = origin.replace(/\/$/, "");
-  return /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(normalizedOrigin) || allowedOrigins.has(normalizedOrigin);
+  if (origin === undefined) return true;
+  const normalized = normalizeOrigin(origin);
+  return normalized && (allowedOrigins.has(normalized) ||
+    (!production && /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(normalized)));
 }
 
 // Valid units accepted for each emissions category.
@@ -73,16 +77,21 @@ const VALID_UNITS = {
   Other: ["unit", "units"],
 };
 
-// Allow the local Next.js application to call this API.
+// Reject before route execution, including simple requests and preflight.
+app.use((req, res, next) => {
+  res.vary('Origin');
+  if (!isAllowedOrigin(req.headers.origin)) {
+    return res.status(403).json({ success: false, error: 'Origin is not allowed by CORS.' });
+  }
+  next();
+});
 app.use(
   cors({
-    origin(origin, callback) {
-      if (isAllowedOrigin(origin)) return callback(null, true);
-      return callback(new Error("Origin is not allowed by CORS."));
-    },
+    origin: true,
+    methods: ['GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS'],
     credentials: true,
     maxAge: 600,
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
   })
 );
 // Compress larger JSON responses for both company and administration pages.
@@ -225,8 +234,15 @@ app.post("/api/emissions/calculate", requireAuth, async (req, res) => {
   try {
     return res.json({ success: true, data: await calculateEmissions(req.body) });
   } catch (_error) {
-    return res.status(400).json({ success: false, error: "Unable to calculate emissions." });
+    return res.status(400).json({ success: false, error: "Unable to calculate emissions. Check that an active factor exists for this category." });
   }
+});
+
+// Read-only history shares company dashboard aggregation and tenant resolution.
+app.get('/api/emissions/history', requireAuth, async (req,res,next) => {
+  const companyId=resolveCompany(req,res); if(companyId===undefined)return;
+  try { res.json({success:true,data:await require('./services/emissionsHistory').monthlyHistory(await getDb(),companyId,req.query)}); }
+  catch(error) { if(/month|range|bounds/.test(error.message)) return res.status(400).json({success:false,error:error.message}); next(error); }
 });
 
 // List saved records for the signed-in company, with optional query filters.
@@ -238,6 +254,7 @@ app.get("/api/emissions", requireAuth, async (req, res, next) => {
     const records = await getAllEmissions({ ...req.query, companyId });
     return res.json({ success: true, data: { records, total: records.length } });
   } catch (error) {
+    if (/Date bounds/.test(error.message)) return res.status(400).json({success:false,error:error.message});
     return next(error);
   }
 });
@@ -377,10 +394,10 @@ app.get("/api/reports", requireAuth, async (req, res, next) => {
 
     const month = typeof req.query.month === "string" ? req.query.month : null;
     const year = typeof req.query.year === "string" ? req.query.year : null;
-    if (month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    if (month && !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) {
       return res.status(400).json({ success: false, error: "month must use YYYY-MM format." });
     }
-    if (year && !/^\d{4}$/.test(year)) {
+    if (year && !/^[1-9]\d{3}$/.test(year)) {
       return res.status(400).json({ success: false, error: "year must use YYYY format." });
     }
     if (month && year) {
@@ -395,7 +412,7 @@ app.get("/api/reports", requireAuth, async (req, res, next) => {
         companyId,
         period: {
           from: month ? `${month}-01` : year ? `${year}-01-01` : null,
-          to: month ? `${month}-31` : year ? `${year}-12-31` : null,
+          to: month ? new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),0)).toISOString().slice(0,10) : year ? `${year}-12-31` : null,
           label,
         },
         ...report,
@@ -425,6 +442,10 @@ app.get("/api/dashboard", requireAuth, async (req, res, next) => {
   } catch (error) {
     return next(error);
   }
+});
+
+app.get('/api/companies/current',requireAuth,async(req,res,next)=>{
+ try{if(req.user.role!=='COMPANY_USER')return res.status(400).json({success:false,error:'Select a company in the administrator workspace.'});const company=await findCompanyById(req.user.companyId);if(!company)return res.status(404).json({success:false,error:'Company not found.'});res.json({success:true,data:company});}catch(e){next(e);}
 });
 
 // Return list of all registered companies (Admin-only).
@@ -666,11 +687,15 @@ app.post("/api/marketplace/purchase", requireAuth, async (req, res, next) => {
     }
 
     const { projectId, quantityTCO2e } = req.body || {};
-    if (!projectId) {
+    const idempotencyKey=req.get('Idempotency-Key') || req.body?.idempotencyKey;
+    if(typeof idempotencyKey!=='string' || !/^[A-Za-z0-9_.:-]{8,128}$/.test(idempotencyKey)) return res.status(400).json({success:false,error:'A unique idempotencyKey is required for each intended purchase. Reuse it when retrying the same request.'});
+    if (typeof projectId !== 'string' || !projectId.trim() || projectId.length>64) {
       return res.status(400).json({ success: false, error: "Project ID is required." });
     }
 
     const qty = Number(quantityTCO2e);
+    try { require('./services/precision').creditQuantity(quantityTCO2e); }
+    catch (error) { return res.status(422).json({success:false,error:error.message}); }
     if (!Number.isFinite(qty) || qty <= 0) {
       return res.status(422).json({
         success: false,
@@ -682,6 +707,7 @@ app.post("/api/marketplace/purchase", requireAuth, async (req, res, next) => {
       companyId: req.user.companyId,
       projectId,
       quantityTCO2e,
+      idempotencyKey,
     });
 
     return res.status(200).json({
@@ -690,6 +716,7 @@ app.post("/api/marketplace/purchase", requireAuth, async (req, res, next) => {
       data: result,
     });
   } catch (error) {
+    if(error.status===409 || error.status===400) return res.status(error.status).json({success:false,error:error.message});
     // If quantity exceeds available or validation error, return 422
     if (error.message && (error.message.includes("exceeds available") || error.message.includes("Project not found") || error.message.includes("positive number") || error.message.includes("not active"))) {
       return res.status(422).json({ success: false, error: error.message });
@@ -723,6 +750,22 @@ app.get("/api/transactions", requireAuth, async (req, res, next) => {
   }
 });
 
+// Authorized purchase data / PDF are selected from the ledger, never client-supplied fields.
+async function purchaseDocumentRow(req){
+ const {rows}=await (await getDb()).query(`SELECT t.id,t.transaction_id,t.certificate_id,t.company_id,t.project_id,t.credits_tco2e::text,t.price_per_tonne::text,t.subtotal::text,t.service_fee::text,t.total_amount::text,t.status,t.created_at,COALESCE(t.document_snapshot->>'companyName',c.name) AS company_name,COALESCE(t.document_snapshot->>'projectName',p.name) AS project_name,COALESCE(t.document_snapshot->>'standard',p.standard) AS standard,COALESCE(t.document_snapshot->>'registryRef',p.registry_ref) AS registry_ref,COALESCE(t.document_snapshot->>'certificationEvidence',p.certification_evidence) AS certification_evidence,t.document_snapshot IS NOT NULL AS snapshot_preserved
+ FROM transactions t JOIN companies c ON c.id=t.company_id JOIN offset_projects p ON p.id=t.project_id WHERE t.id=$1 AND ($2::text IS NULL OR t.company_id=$2)`,[req.params.id,req.user.role==='ADMIN'?null:req.user.companyId]);
+ return rows[0];
+}
+app.get('/api/transactions/:id',requireAuth,async(req,res,next)=>{
+ try{const row=await purchaseDocumentRow(req);if(!row)return res.status(404).json({success:false,error:'Purchase record not found for this account.'});res.json({success:true,data:row});}catch(e){next(e);}
+});
+app.get('/api/transactions/:id/document',requireAuth,async(req,res,next)=>{
+ try{const row=await purchaseDocumentRow(req);if(!row)return res.status(404).json({success:false,error:'Purchase record not found for this account.'});
+ const pdf=await require('./services/purchasePdf').purchasePdf(row);
+ res.set({'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="ecotrack-purchase-${row.id.replace(/[^A-Za-z0-9_-]/g,'')}.pdf"`,'Cache-Control':'no-store'}).send(pdf);
+ }catch(e){next(e);}
+});
+
 // Return aggregated offset portfolio for a company.
 app.get("/api/marketplace/portfolio", requireAuth, async (req, res, next) => {
   try {
@@ -753,6 +796,10 @@ app.use((error, _req, res, _next) => {
 
 // Verify the schema, seed demo users, then start the HTTP server.
 async function start() {
+  if (production && !allowedOrigins.size) throw new Error('Configure an HTTPS FRONTEND_URL.');
+  if (production && (process.env.SEED_DEMO_USERS === 'true' || process.env.SEED_DEMO_PROJECTS === 'true')) {
+    throw new Error('Disable demo seeding on hosted services.');
+  }
   await initDb();
   const password = process.env.SEED_PASSWORD || "EcoTrackDemo!2026";
   if (process.env.SEED_DEMO_USERS === "true") await seedUsers([

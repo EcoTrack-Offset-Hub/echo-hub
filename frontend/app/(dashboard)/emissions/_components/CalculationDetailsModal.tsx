@@ -46,6 +46,8 @@ export const CalculationDetailsModal: React.FC<CalculationDetailsModalProps> = (
       maxWidth="lg"
     >
       <div className="space-y-5">
+        {calculation.factorMetadata && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 space-y-1"><p className="font-semibold">{calculation.factorMetadata.verificationStatus}</p><p>Activity: {calculation.factorMetadata.activityType}</p><p>Geography: {calculation.factorMetadata.geography}; reporting year: {calculation.factorMetadata.reportingYear || 'not verified'}</p><p>Source organization: {calculation.factorMetadata.sourceOrganization}</p><p>{calculation.factorMetadata.reviewNeeds}</p></div>}
+        <p className="text-xs text-slate-600">Normalized activity: {calculation.normalizedInput || calculation.input} {calculation.normalizedUnit || calculation.unit}. {calculation.roundingPolicy || 'Historical rounding policy was not recorded.'}</p>
         {/* Activity Summary Badge */}
         <div className="p-3.5 rounded-xl bg-[#F8FAF8] border border-[#E2E8E3] flex items-center justify-between">
           <div>

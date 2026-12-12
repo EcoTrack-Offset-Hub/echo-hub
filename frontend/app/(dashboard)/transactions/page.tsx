@@ -1,4 +1,6 @@
 "use client";
+import {csvCell} from "@/lib/utils/csv";
+import Decimal from "decimal.js";
 import dynamic from "next/dynamic";
 
 import { useEffect, useState, useCallback } from "react";
@@ -27,7 +29,7 @@ export default function TransactionsPage() {
   const effectiveCompanyId = user.role === "ADMIN" ? selectedCompanyId : user.companyId || selectedCompanyId;
   const activeCompanyName =
     companies.find((c) => c.id === effectiveCompanyId)?.name ||
-    (effectiveCompanyId === "company-b" ? "Company B" : "Company A");
+    "Organization";
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("All Statuses");
@@ -126,11 +128,7 @@ export default function TransactionsPage() {
       "Verification Standard",
     ];
 
-    const escapeCSV = (value: unknown): string => {
-      if (value === null || value === undefined) return '""';
-      const str = String(value).replace(/"/g, '""');
-      return `"${str}"`;
-    };
+    const escapeCSV = csvCell;
 
     const rows = transactions.map((t) =>
       [
@@ -163,8 +161,8 @@ export default function TransactionsPage() {
   };
 
   // Compute live summary statistics based on current records
-  const totalSpend = transactions.reduce((acc, t) => acc + t.totalAmount, 0);
-  const totalCreditsPurchased = transactions.reduce((acc, t) => acc + t.creditsTCO2e, 0);
+  const totalSpend = transactions.reduce((acc, t) => acc.plus(t.totalAmount), new Decimal(0));
+  const totalCreditsPurchased = transactions.reduce((acc, t) => acc.plus(t.creditsTCO2e), new Decimal(0));
 
   return (
     <div className="flex-1 flex flex-col min-h-screen">
@@ -182,7 +180,7 @@ export default function TransactionsPage() {
               Transactions
             </h2>
             <p className="text-sm text-[#5F6B61] mt-0.5">
-              Track your offset purchases, certificates, payments and audit history.
+              Track your offset purchases, purchase documents and audit history.
             </p>
           </div>
 
@@ -221,11 +219,11 @@ export default function TransactionsPage() {
             </div>
             <div className="my-2 flex items-baseline gap-1">
               <span className="text-3xl font-extrabold text-[#111827]">
-                ${(totalSpend / 1000).toFixed(0)}k
+                ${totalSpend.toFixed(2)}
               </span>
               <span className="text-xs font-semibold text-[#5F6B61]">USD total</span>
             </div>
-            <p className="text-xs text-[#2E7D32] font-semibold">Across all verified registries</p>
+            <p className="text-xs text-[#2E7D32] font-semibold">Recorded purchase ledger</p>
           </div>
 
           {/* Credits Purchased */}
@@ -238,11 +236,11 @@ export default function TransactionsPage() {
             </div>
             <div className="my-2 flex items-baseline gap-1.5">
               <span className="text-3xl font-extrabold text-[#111827]">
-                {totalCreditsPurchased.toLocaleString()}
+                {totalCreditsPurchased.toFixed()}
               </span>
               <span className="text-xs font-semibold text-[#5F6B61]">tCO₂e</span>
             </div>
-            <p className="text-xs text-[#2E7D32] font-semibold">100% Permanently serialized</p>
+            <p className="text-xs text-[#2E7D32] font-semibold">Purchased quantity; retirement is separate</p>
           </div>
 
           {/* Active Orders */}
@@ -274,7 +272,7 @@ export default function TransactionsPage() {
               </span>
               <span className="text-xs font-semibold text-[#5F6B61]">certificates</span>
             </div>
-            <p className="text-xs text-[#2E7D32] font-semibold">Verra & Gold Standard certified</p>
+            <p className="text-xs text-[#2E7D32] font-semibold">Internal purchase confirmations</p>
           </div>
         </div>
 

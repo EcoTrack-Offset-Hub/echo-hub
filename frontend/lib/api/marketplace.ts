@@ -1,3 +1,4 @@
+import { purchaseIntent } from "./purchaseIntent";
 import { MarketplaceProject, PurchaseOrder } from "@/types";
 import { apiClient } from "./client";
 
@@ -34,6 +35,7 @@ export interface PortfolioData {
 }
 
 export const marketplaceApi = {
+  async getProject(id:string):Promise<MarketplaceProject>{return apiClient(`/api/marketplace/projects/${encodeURIComponent(id)}`);},
   /**
    * GET /api/marketplace
    * Retrieves offset projects catalog from Express + PostgreSQL backend
@@ -58,10 +60,12 @@ export const marketplaceApi = {
    * Purchases credits and validates inventory on Express + PostgreSQL backend
    */
   async purchaseCredits(projectId: string, quantityTCO2e: number): Promise<PurchaseOrder> {
+    const intent=purchaseIntent(projectId,quantityTCO2e);
     const res = await apiClient<PurchaseResult>("/api/marketplace/purchase", {
       method: "POST",
-      body: JSON.stringify({ projectId, quantityTCO2e }),
+      body: JSON.stringify({ projectId, quantityTCO2e, idempotencyKey:intent.key }),
     });
+    intent.complete();
     return res.order;
   },
 

@@ -1,4 +1,5 @@
 "use client";
+import {csvCell} from "@/lib/utils/csv";
 import React, { useCallback, useEffect, useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/Button";
@@ -15,7 +16,7 @@ export default function ReportsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const resolveCompanyName = (id: string) =>
-    companies.find((c) => c.id === id)?.name || (id === "company-b" ? "Company B" : "Company A");
+    companies.find((c) => c.id === id)?.name || "Organization";
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -45,10 +46,11 @@ export default function ReportsPage() {
   const exportCsv = () => {
     if (!report) return;
     const companyTitle = resolveCompanyName(report.companyId);
+    const csv=csvCell;
     const rows = [
       "Company,Period,Category,tCO2e",
-      ...report.breakdown.map((row) => `${companyTitle},${report.period.label},${row.category},${row.co2e}`),
-      `${companyTitle},${report.period.label},Total,${report.totalCo2e}`,
+      ...report.breakdown.map((row) => [companyTitle,report.period.label,row.category,row.co2e].map(csv).join(",")),
+      [companyTitle,report.period.label,"Total",report.totalCo2e].map(csv).join(","),
     ];
     const url = URL.createObjectURL(new Blob([rows.join("\n")], { type: "text/csv" }));
     const link = document.createElement("a");

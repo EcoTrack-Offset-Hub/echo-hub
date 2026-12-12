@@ -1,3 +1,4 @@
+import { apiOrigin } from '@/lib/api/base';
 import { getAuthToken } from "@/lib/auth/session";
 
 // Standard response envelope returned by the Express backend.
@@ -33,21 +34,8 @@ export async function apiClient<T>(
   useLocalRoute = false
 ): Promise<T> {
   // Choose either the configured Express API or a local Next.js route handler.
-  const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000").replace(/\/$/, "");
-
   const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
-  let url: string;
-  if (useLocalRoute) {
-    url = cleanEndpoint;
-  } else if (baseUrl) {
-    if (baseUrl.endsWith("/api") || baseUrl.endsWith("/api/v1")) {
-      url = `${baseUrl}${cleanEndpoint.replace(/^\/api(\/v1)?/, "")}`;
-    } else {
-      url = `${baseUrl}${cleanEndpoint}`;
-    }
-  } else {
-    url = cleanEndpoint;
-  }
+  const url = useLocalRoute ? cleanEndpoint : apiOrigin() + cleanEndpoint;
 
   const headers = new Headers(options.headers || {});
   if (options.body != null && !headers.has("Content-Type") && !(options.body instanceof FormData)) {

@@ -4,6 +4,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from "react";
 import { AuthenticatedUser, Company } from "@/types";
 import { getAuthenticatedUser, getAuthToken, logout as clearSession } from "./session";
+import {apiClient} from "@/lib/api/client";
 import { companiesApi } from "@/lib/api/companies";
 
 interface AuthContextValue {
@@ -33,7 +34,7 @@ export function AuthSessionProvider({
 
   const refreshCompanies = useCallback(async () => {
     try {
-      const data = await companiesApi.getCompanies();
+      const data = getAuthenticatedUser()?.role==='COMPANY_USER' ? [await apiClient<Company>("/api/companies/current")] : await companiesApi.getCompanies();
       if (Array.isArray(data)) {
         setCompanies(data);
       }
@@ -54,13 +55,11 @@ export function AuthSessionProvider({
       const savedCompanyId = window.sessionStorage.getItem(companyKey);
       const companyId =
         authenticatedUser.role === "COMPANY_USER"
-          ? (authenticatedUser.companyId || "company-a")
+          ? (authenticatedUser.companyId || "")
           : savedCompanyId || "";
       setSelectedCompany(companyId);
 
-      if (authenticatedUser.role === "ADMIN") {
-        void refreshCompanies();
-      }
+      void refreshCompanies();
     }, 0);
 
     return () => window.clearTimeout(timer);

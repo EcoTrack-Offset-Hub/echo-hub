@@ -39,7 +39,7 @@ function CompanyDashboard() {
   const { user, selectedCompanyId, companies } = useAuthSession();
   const activeCompanyName =
     companies.find((c) => c.id === selectedCompanyId)?.name ||
-    (selectedCompanyId === "company-b" ? "Company B" : "Company A");
+    "Organization";
 
   const [selectedPeriod, setSelectedPeriod] = useState("Current Period");
   const [selectedRange, setSelectedRange] = useState<"3M" | "6M" | "12M">("6M");
@@ -500,7 +500,7 @@ function CompanyDashboard() {
                         <div className="w-5 h-5 rounded-md bg-[#E0F2FE] text-[#0369A1] flex items-center justify-center">
                           <Coins className="w-3 h-3" />
                         </div>
-                        <span>Credits Purchased</span>
+                        <span>Ledger Purchases</span>
                       </div>
                       <p className="text-lg font-extrabold text-[#111827]">
                         {offsets?.creditsPurchased !== undefined ? offsets.creditsPurchased.toLocaleString(undefined, { maximumFractionDigits: 11 }) : "0"} tCO₂e
@@ -516,7 +516,7 @@ function CompanyDashboard() {
                         <div className="w-5 h-5 rounded-md bg-[#E8F5E9] text-[#2E7D32] flex items-center justify-center">
                           <Clock className="w-3 h-3" />
                         </div>
-                        <span>Credits Retired</span>
+                        <span>Recorded Retirements</span>
                       </div>
                       <p className="text-lg font-extrabold text-[#111827]">
                         {offsets?.creditsRetired !== undefined ? offsets.creditsRetired.toLocaleString(undefined, { maximumFractionDigits: 11 }) : "0"} tCO₂e
@@ -526,13 +526,13 @@ function CompanyDashboard() {
                       </p>
                     </div>
 
-                    {/* Net Emissions */}
+                    {/* Unadjusted Emissions */}
                     <div className="p-3.5 rounded-xl bg-[#F8FAF8] border border-[#E2E8E3]">
                       <div className="flex items-center gap-1.5 text-xs text-[#5F6B61] font-medium mb-1">
                         <div className="w-5 h-5 rounded-md bg-[#DCFCE7] text-[#15803D] flex items-center justify-center">
                           <Leaf className="w-3 h-3" />
                         </div>
-                        <span>Net Emissions</span>
+                        <span>Unadjusted Emissions</span>
                       </div>
                       <p className="text-lg font-extrabold text-[#111827]">
                         {offsets?.netEmissions !== undefined ? offsets.netEmissions.toLocaleString(undefined, { maximumFractionDigits: 11 }) : "0"} tCO₂e

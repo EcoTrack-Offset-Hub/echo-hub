@@ -27,7 +27,7 @@ export interface AddEmissionModalProps {
   onProceedToReview: (data: {
     category: EmissionCategory;
     scope: ScopeType;
-    consumption: number;
+    consumption: string;
     unit: string;
     reportingPeriod: string;
     facility: string;
@@ -82,11 +82,12 @@ export const AddEmissionModal: React.FC<AddEmissionModalProps> = ({
     else if (cat === "Purchased Goods") setUnit("tonnes");
     else if (cat === "Logistics & Freight") setUnit("shipments");
     else if (cat === "Facilities") setUnit("m³");
+    else setUnit("unit");
   };
 
   const handleCalculate = (e: React.FormEvent) => {
     e.preventDefault();
-    const consumptionNum = parseFloat(consumptionStr.replace(/,/g, ""));
+    const consumptionNum = consumptionStr.replace(/,/g, "").trim();
     const validation = validateEmissionInput({
       consumption: consumptionNum,
       unit,

@@ -37,7 +37,7 @@ function request(method, path, headers = {}, body = null) {
       }
     );
     req.on("error", reject);
-    if (body) req.write(JSON.stringify(body));
+    if (body) req.write(JSON.stringify(body && (body.projectId && body.quantityTCO2e!==undefined) ? {idempotencyKey:require("crypto").randomUUID(),...body} : body));
     req.end();
   });
 }

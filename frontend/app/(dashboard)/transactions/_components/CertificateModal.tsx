@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, {useState} from "react";
+import {downloadPurchaseDocument} from "@/lib/api/purchaseDocument";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { TransactionRecord } from "@/types";
@@ -19,6 +20,8 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
   transaction,
   companyName,
 }) => {
+  const [downloading,setDownloading]=useState(false);
+  const [downloadError,setDownloadError]=useState<string|null>(null);
   if (!transaction) return null;
 
   return (
@@ -30,6 +33,8 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
       maxWidth="lg"
     >
       <div className="space-y-5">
+        <p className="text-xs text-amber-900">Ledger confirmation only. Demo purchases do not certify real credits, payment settlement or registry retirement.</p>
+        {downloadError && <p role="alert" className="text-sm text-red-700">{downloadError}</p>}
         {/* Certificate Frame */}
         <div className="p-6 rounded-2xl bg-gradient-to-b from-[#F8FAF8] to-[#E8F5E9]/50 border-2 border-[#C8E6C9] relative shadow-inner space-y-4">
           {/* Header */}
@@ -129,9 +134,10 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
               variant="primary"
               size="sm"
               leftIcon={<Download className="w-4 h-4" />}
-              onClick={() => alert(`Certificate ${transaction.certificateId} downloaded.`)}
+              disabled={downloading}
+              onClick={async()=>{setDownloading(true);setDownloadError(null);try{await downloadPurchaseDocument(transaction.id);}catch(e){setDownloadError(e instanceof Error?e.message:'PDF download failed.');}finally{setDownloading(false);}}}
             >
-              Download PDF Certificate
+              {downloading ? "Generating PDF..." : "Download PDF Certificate"}
             </Button>
           </div>
         </div>
