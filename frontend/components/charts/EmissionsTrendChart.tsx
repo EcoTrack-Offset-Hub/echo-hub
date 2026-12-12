@@ -1,5 +1,6 @@
 "use client";
 
+import { dashboardNumber } from "@/lib/dashboardNumbers";
 import React, { useId, useState } from "react";
 import { cn } from "@/lib/utils/cn";
 import { BarChart3 } from "lucide-react";
@@ -182,7 +183,7 @@ export const EmissionsTrendChart: React.FC<EmissionsTrendChartProps> = ({
                   role="button"
                   tabIndex={0}
                   data-period={d.period}
-                  aria-label={d.hasData===false ? `${label} ${year}: No recorded activity` : `${label} ${year}: ${d.emissionsExact || d.emissions.toLocaleString(undefined, { maximumFractionDigits: 11 })} tCO₂e`}
+                  aria-label={d.hasData===false ? `${label} ${year}: No recorded activity` : `${label} ${year}: ${dashboardNumber(d.emissions)} tCO₂e`}
                   aria-describedby={activePeriod === d.period ? tooltipId : undefined}
                   onMouseEnter={() => setActivePeriod(d.period)}
                   onFocus={() => setActivePeriod(d.period)}
@@ -203,7 +204,7 @@ export const EmissionsTrendChart: React.FC<EmissionsTrendChartProps> = ({
                     className="transition-[r]"
                   />
                   {/* Tooltip on hover */}
-                  <title>{`${label} ${year}: ${d.emissions.toLocaleString(undefined, { maximumFractionDigits: 11 })} tCO₂e`}</title>
+                  <title>{`${label} ${year}: ${dashboardNumber(d.emissions)} tCO₂e`}</title>
 
                   {/* X Axis Label */}
                   <text
@@ -232,7 +233,7 @@ export const EmissionsTrendChart: React.FC<EmissionsTrendChartProps> = ({
               }}
             >
               <p className="font-semibold">{activePoint.month}</p>
-              <p>{activePoint.hasData===false ? "No recorded activity" : `${activePoint.emissionsExact || activePoint.emissions.toLocaleString(undefined, { maximumFractionDigits: 11 })} tCO₂e`}</p>
+              <p>{activePoint.hasData===false ? "No recorded activity" : `${dashboardNumber(activePoint.emissions)} tCO₂e`}</p>
             </div>
           )}
         </div>

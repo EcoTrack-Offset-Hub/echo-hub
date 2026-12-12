@@ -82,6 +82,8 @@ async function run() {
     check(() => assert.equal(d.scopes.scope2.emissions, 0.651));
     check(() => assert.equal(d.scopes.scope2.percentage, 100));
     check(() => assert.equal(d.dataCompleteness.completenessPercentage, 100));
+    check(() => assert.match(d.dataCompleteness.message, /required fields are complete/));
+    check(() => assert.doesNotMatch(d.dataCompleteness.message, /validated/i));
     check(() =>
       assert.equal(d.topSources[0].category, "Purchased Electricity"),
     );

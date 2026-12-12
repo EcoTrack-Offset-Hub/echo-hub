@@ -857,7 +857,7 @@ async function getDashboardData(companyId, period = "Current Period", rangeFilte
       recordCount === 0
         ? "No activity data recorded for this period"
         : completeRecords === recordCount
-        ? "All activity records for this period are validated"
+        ? "All required fields are complete. Review status is tracked separately."
         : `${recordCount - completeRecords} of ${recordCount} records missing required data`,
     reasons: incompleteReasons,
   };
@@ -927,10 +927,10 @@ async function getDashboardData(companyId, period = "Current Period", rangeFilte
   const { rows: txRows } = await db.query(
     `SELECT
       COALESCE(SUM(credits_tco2e), 0)::text AS "purchased",
-      (SELECT COALESCE(SUM(r.quantity),0) FROM credit_retirements r JOIN transactions t2 ON t2.id=r.transaction_id WHERE t2.company_id=$1)::text AS "retired",
+      (SELECT COALESCE(SUM(r.quantity),0) FROM credit_retirements r JOIN transactions t2 ON t2.id=r.transaction_id WHERE t2.company_id=$1 AND t2.status='Completed')::text AS "retired",
       COUNT(*)::int AS count
      FROM transactions
-     WHERE company_id = $1`,
+     WHERE company_id = $1 AND status = 'Completed'`,
     [companyId]
   );
   const txRow = txRows[0] || {};

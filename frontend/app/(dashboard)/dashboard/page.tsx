@@ -1,5 +1,6 @@
 "use client";
 
+import { dashboardNumber } from "@/lib/dashboardNumbers";
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -215,7 +216,7 @@ function CompanyDashboard() {
                 <div className="my-2">
                   <div className="flex items-baseline gap-1.5">
                     <span className="text-3xl font-extrabold text-[#111827] tracking-tight">
-                      {emissions?.current !== undefined ? emissions.current.toLocaleString(undefined, { maximumFractionDigits: 11 }) : "0"}
+                      {emissions?.current !== undefined ? dashboardNumber(emissions.current) : "0"}
                     </span>
                     <span className="text-xs font-semibold text-[#5F6B61]">tCO₂e</span>
                   </div>
@@ -268,7 +269,7 @@ function CompanyDashboard() {
                       <span>Scope 1</span>
                     </div>
                     <p className="text-base font-extrabold text-[#111827]">
-                      {scopes?.scope1?.emissions ?? 0}
+                      {dashboardNumber(scopes?.scope1?.emissions ?? 0)}
                     </p>
                     <p className="text-[10px] text-[#6B7280]">tCO₂e</p>
                     <p className="text-[11px] font-semibold text-[#5F6B61] mt-0.5">
@@ -283,7 +284,7 @@ function CompanyDashboard() {
                       <span>Scope 2</span>
                     </div>
                     <p className="text-base font-extrabold text-[#111827]">
-                      {scopes?.scope2?.emissions ?? 0}
+                      {dashboardNumber(scopes?.scope2?.emissions ?? 0)}
                     </p>
                     <p className="text-[10px] text-[#6B7280]">tCO₂e</p>
                     <p className="text-[11px] font-bold text-[#2E7D32] mt-0.5">
@@ -298,7 +299,7 @@ function CompanyDashboard() {
                       <span>Scope 3</span>
                     </div>
                     <p className="text-base font-extrabold text-[#111827]">
-                      {scopes?.scope3?.emissions ?? 0}
+                      {dashboardNumber(scopes?.scope3?.emissions ?? 0)}
                     </p>
                     <p className="text-[10px] text-[#6B7280]">tCO₂e</p>
                     <p className="text-[11px] font-semibold text-[#5F6B61] mt-0.5">
@@ -407,7 +408,7 @@ function CompanyDashboard() {
                             </span>
                             <div className="flex items-center gap-2">
                               <span className="text-[#111827] font-bold">
-                                {source.emissions.toLocaleString(undefined, { maximumFractionDigits: 11 })} tCO₂e
+                                {dashboardNumber(source.emissions)} tCO₂e
                               </span>
                               <span className="text-[#6B7280] text-[11px] w-8 text-right">
                                 {source.percentage}%
@@ -474,7 +475,7 @@ function CompanyDashboard() {
                   <div className="flex items-center justify-between pb-3 border-b border-[#F3F4F6]">
                     <div>
                       <h3 className="text-base font-bold text-[#111827]">Carbon Offsets Portfolio</h3>
-                      <p className="text-xs text-[#5F6B61]">Track your offset purchases and net emissions</p>
+                      <p className="text-xs text-[#5F6B61]">Period emissions and lifetime credit balances</p>
                     </div>
                   </div>
 
@@ -489,7 +490,7 @@ function CompanyDashboard() {
                         <span>Gross Emissions</span>
                       </div>
                       <p className="text-lg font-extrabold text-[#111827]">
-                        {offsets?.grossEmissions !== undefined ? offsets.grossEmissions.toLocaleString(undefined, { maximumFractionDigits: 11 }) : "0"} tCO₂e
+                        {offsets?.grossEmissions !== undefined ? dashboardNumber(offsets.grossEmissions) : "0"} tCO₂e
                       </p>
                       <p className="text-[10px] text-[#6B7280] mt-0.5">Current period</p>
                     </div>
@@ -500,10 +501,10 @@ function CompanyDashboard() {
                         <div className="w-5 h-5 rounded-md bg-[#E0F2FE] text-[#0369A1] flex items-center justify-center">
                           <Coins className="w-3 h-3" />
                         </div>
-                        <span>Ledger Purchases</span>
+                        <span>Lifetime Purchases</span>
                       </div>
                       <p className="text-lg font-extrabold text-[#111827]">
-                        {offsets?.creditsPurchased !== undefined ? offsets.creditsPurchased.toLocaleString(undefined, { maximumFractionDigits: 11 }) : "0"} tCO₂e
+                        {offsets?.creditsPurchased !== undefined ? dashboardNumber(offsets.creditsPurchased) : "0"} tCO₂e
                       </p>
                       <p className="text-[10px] text-[#6B7280] mt-0.5">
                         {offsets?.purchasedSubtext || "No purchases yet"}
@@ -516,29 +517,29 @@ function CompanyDashboard() {
                         <div className="w-5 h-5 rounded-md bg-[#E8F5E9] text-[#2E7D32] flex items-center justify-center">
                           <Clock className="w-3 h-3" />
                         </div>
-                        <span>Recorded Retirements</span>
+                        <span>Lifetime Retirements</span>
                       </div>
                       <p className="text-lg font-extrabold text-[#111827]">
-                        {offsets?.creditsRetired !== undefined ? offsets.creditsRetired.toLocaleString(undefined, { maximumFractionDigits: 11 }) : "0"} tCO₂e
+                        {offsets?.creditsRetired !== undefined ? dashboardNumber(offsets.creditsRetired) : "0"} tCO₂e
                       </p>
                       <p className="text-[10px] text-[#6B7280] mt-0.5">
                         {offsets?.retiredSubtext || "No retirements yet"}
                       </p>
                     </div>
 
-                    {/* Unadjusted Emissions */}
+                    {/* Remaining Credits */}
                     <div className="p-3.5 rounded-xl bg-[#F8FAF8] border border-[#E2E8E3]">
                       <div className="flex items-center gap-1.5 text-xs text-[#5F6B61] font-medium mb-1">
                         <div className="w-5 h-5 rounded-md bg-[#DCFCE7] text-[#15803D] flex items-center justify-center">
                           <Leaf className="w-3 h-3" />
                         </div>
-                        <span>Unadjusted Emissions</span>
+                        <span>Remaining Credits</span>
                       </div>
                       <p className="text-lg font-extrabold text-[#111827]">
-                        {offsets?.netEmissions !== undefined ? offsets.netEmissions.toLocaleString(undefined, { maximumFractionDigits: 11 }) : "0"} tCO₂e
+                        {offsets ? dashboardNumber(offsets.creditsPurchased - offsets.creditsRetired) : "0"} tCO₂e
                       </p>
                       <p className="text-[10px] text-[#15803D] font-semibold mt-0.5">
-                        {offsets?.netSubtext || "Same as gross (no offsets)"}
+                        Lifetime purchases less retirements
                       </p>
                     </div>
                   </div>
@@ -548,7 +549,7 @@ function CompanyDashboard() {
                 <div className="pt-4 mt-4 border-t border-[#F3F4F6] flex flex-col sm:flex-row items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-xs text-[#5F6B61]">
                     <Info className="w-4 h-4 text-[#2E7D32] flex-shrink-0" />
-                    <span>{offsets?.footerNotice || "Explore verified carbon credits to neutralize your emissions."}</span>
+                    <span>Lifetime retirements are not allocated to the selected period. Gross emissions remain unchanged.</span>
                   </div>
                   <Link
                     href="/marketplace"

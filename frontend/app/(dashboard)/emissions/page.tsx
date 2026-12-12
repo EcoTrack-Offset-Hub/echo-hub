@@ -1,4 +1,5 @@
 "use client";
+import { dashboardNumber } from "@/lib/dashboardNumbers";
 import dynamic from "next/dynamic";
 
 import { EmissionReview } from "@/components/admin/EmissionReview";
@@ -307,7 +308,7 @@ export default function EmissionsPage() {
 
     return Object.entries(categoryTotals).map(([name, amount]) => ({
       name,
-      amount: amount >= 1 ? `${amount.toLocaleString(undefined, { maximumFractionDigits: 11 })} tCO₂e` : `${new Decimal(amount).times(1000).toFixed()} kg CO₂e`,
+      amount: amount >= 1 ? `${dashboardNumber(amount)} tCO₂e` : `${new Decimal(amount).times(1000).toFixed()} kg CO₂e`,
       pct: totalEmissions > 0 ? Math.round((amount / totalEmissions) * 100) : 0,
       color: colors[name] || "bg-[#6B7280]",
     }));
@@ -507,7 +508,7 @@ export default function EmissionsPage() {
             </div>
             <div className="my-2 flex items-baseline gap-1.5">
               <span className="text-3xl font-extrabold text-[#111827]">
-                {totalEmissions > 0 ? totalEmissions.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 11 }) : "0"}
+                {totalEmissions > 0 ? dashboardNumber(totalEmissions) : "0"}
               </span>
               <span className="text-xs font-semibold text-[#5F6B61]">tCO₂e</span>
             </div>
@@ -529,7 +530,7 @@ export default function EmissionsPage() {
             </div>
             <div className="my-2 flex items-baseline gap-1.5">
               <span className="text-3xl font-extrabold text-[#111827]">
-                {scope1Total > 0 ? scope1Total.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 11 }) : "0"}
+                {scope1Total > 0 ? dashboardNumber(scope1Total) : "0"}
               </span>
               <span className="text-xs font-semibold text-[#5F6B61]">tCO₂e</span>
             </div>
@@ -546,7 +547,7 @@ export default function EmissionsPage() {
             </div>
             <div className="my-2 flex items-baseline gap-1.5">
               <span className="text-3xl font-extrabold text-[#111827]">
-                {scope2Total > 0 ? scope2Total.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 11 }) : "0"}
+                {scope2Total > 0 ? dashboardNumber(scope2Total) : "0"}
               </span>
               <span className="text-xs font-semibold text-[#5F6B61]">tCO₂e</span>
             </div>
@@ -563,7 +564,7 @@ export default function EmissionsPage() {
             </div>
             <div className="my-2 flex items-baseline gap-1.5">
               <span className="text-3xl font-extrabold text-[#111827]">
-                {scope3Total > 0 ? scope3Total.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 11 }) : "0"}
+                {scope3Total > 0 ? dashboardNumber(scope3Total) : "0"}
               </span>
               <span className="text-xs font-semibold text-[#5F6B61]">tCO₂e</span>
             </div>
@@ -580,13 +581,13 @@ export default function EmissionsPage() {
           {/* Emissions by Scope Donut (5 cols) — Dynamically derived */}
           <div className="lg:col-span-5">
             <ScopeDonutChart
-              total={totalEmissions > 0 ? totalEmissions.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 11 }) : "0"}
+              total={totalEmissions > 0 ? dashboardNumber(totalEmissions) : "0"}
               unit="tCO₂e total"
               title="Emissions by Scope"
               segments={[
-                { scope: "Scope 1", percentage: scope1Pct, amount: `${scope1Total.toLocaleString(undefined, { maximumFractionDigits: 11 })} tCO₂e`, color: "#16A34A" },
-                { scope: "Scope 2", percentage: scope2Pct, amount: `${scope2Total.toLocaleString(undefined, { maximumFractionDigits: 11 })} tCO₂e`, color: "#0284C7" },
-                { scope: "Scope 3", percentage: scope3Pct, amount: `${scope3Total.toLocaleString(undefined, { maximumFractionDigits: 11 })} tCO₂e`, color: "#10B981" },
+                { scope: "Scope 1", percentage: scope1Pct, amount: `${dashboardNumber(scope1Total)} tCO₂e`, color: "#16A34A" },
+                { scope: "Scope 2", percentage: scope2Pct, amount: `${dashboardNumber(scope2Total)} tCO₂e`, color: "#0284C7" },
+                { scope: "Scope 3", percentage: scope3Pct, amount: `${dashboardNumber(scope3Total)} tCO₂e`, color: "#10B981" },
               ]}
               className="h-full"
             />
